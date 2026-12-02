@@ -915,9 +915,11 @@ module ArchSpec
       end
 
       def symbol_arguments(node)
-        node.arguments&.arguments&.filter_map do |argument|
-          argument.unescaped.to_sym if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
-        end || []
+        node.arguments&.arguments&.filter_map { |argument| literal_name(argument) } || []
+      end
+
+      def literal_name(argument)
+        argument.unescaped.to_sym if argument.is_a?(Prism::SymbolNode) || argument.is_a?(Prism::StringNode)
       end
 
       def truthy_keyword_argument?(node, name)
