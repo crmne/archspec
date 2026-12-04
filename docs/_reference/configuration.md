@@ -141,6 +141,32 @@ library.cannot_instantiate_and_invoke
 
 See [Object Rules]({% link _rules/objects.md %}).
 
+### Project Macros
+
+ArchSpec knows the methods that `attr_*`, `delegate`, associations, and a few
+other Ruby and Rails macros define. Declare your own macros that define methods
+so method rules see them without booting the app:
+
+```ruby
+defines_methods :memoize
+# memoize :total, :count defines total and count
+
+defines_methods :command, from: :first_argument
+# command :borrow, { book_id: Integer }, Loan defines borrow
+```
+{: data-title="Archspec.rb"}
+
+Each literal symbol or string argument names a method. With
+`from: :first_argument`, only the first argument does, and only when it is a
+literal, so `command name, :get` defines nothing. Calls with a receiver are
+skipped, and so are calls inside a method body (`def`, or the block, lambda
+or proc given to `define_method`), since those run per call, not at load. A
+`def` receiver and an `&` expression such as `&command(:borrow)` run at load. Scope (`class << self`), `private`
+sections, `private :name`, and a `def` of the same name work as they do for
+`attr_reader`.
+Names ArchSpec already handles, such as `has_many`, `private`, or `include`,
+cannot be redeclared.
+
 ## Constant Rules
 
 ```ruby
