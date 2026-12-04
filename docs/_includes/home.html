@@ -34,9 +34,13 @@
             <div class="actions">
               {% for action in home_hero.actions %}
                 <div class="action">
-                  <a class="VPButton medium {{ action.theme | default: 'brand' }}" {% include link_attrs.html href=action.link target=action.target rel=action.rel %}>
-                    {{ action.text }}
-                  </a>
+                  {% if action.star == true %}
+                    {% include github_star_button.html variant='hero' %}
+                  {% else %}
+                    <a class="VPButton medium {{ action.theme | default: 'brand' }}" {% include link_attrs.html href=action.link target=action.target rel=action.rel %}>
+                      {{ action.text }}
+                    </a>
+                  {% endif %}
                 </div>
               {% endfor %}
             </div>

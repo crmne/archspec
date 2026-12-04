@@ -80,6 +80,7 @@ hero:
     - theme: alt
       text: Configuration
       link: /configuration/
+    - star: true
 
 features:
   - icon: "⚡"
