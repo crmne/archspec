@@ -949,6 +949,34 @@ class AnalyzerTest < ArchSpecTest
     end
   end
 
+  def test_private_with_names_after_a_macro_hides_only_those_methods
+    with_project do |root|
+      write "#{root}/app/models/ledger.rb", <<~RUBY
+        class Ledger
+          private :early
+          has_many :early
+          has_many :entries
+          private :entries=
+          belongs_to :account
+          private :account
+        end
+      RUBY
+
+      definition = ArchSpec.define do
+        component :models, in: 'app/models/**/*.rb'
+      end
+
+      ledger = ArchSpec::Analyzer.analyze(definition, root: root).constants_named('Ledger').first
+      visibility = ledger.method_definitions.to_h { |method| [method.name, method.visibility] }
+
+      assert_equal :private, visibility[:entries=]
+      assert_equal :public, visibility[:entries]
+      assert_equal :private, visibility[:account]
+      assert_equal :public, visibility[:account=]
+      assert_equal :public, visibility[:early]
+    end
+  end
+
   def test_methods_defined_on_other_or_unknown_singletons_are_not_attributed_to_the_enclosing_class
     with_project do |root|
       write "#{root}/app/models/owner.rb", <<~RUBY

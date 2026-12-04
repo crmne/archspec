@@ -148,7 +148,9 @@ module ArchSpec
       ConstantSite = Data.define(:path, :name, :owner, :nesting, :location)
       CallSite = Data.define(:path, :name, :owner, :receiver, :receiver_name, :scope, :nesting, :location)
       CallResolution = Data.define(:receiver, :scope)
-      GeneratedMethod = Data.define(:path, :owner, :message, :node, :location, :visibility, :scope)
+      # +overrides+ maps a generated name to the visibility a later
+      # <tt>private :name</tt> gave it.
+      GeneratedMethod = Data.define(:path, :owner, :message, :node, :location, :visibility, :scope, :overrides)
       MethodOwner = Data.define(:path, :location, :owner)
       DeclarationName = Data.define(:path, :raw, :qualified, :location)
       DeclarationFallback = Data.define(
@@ -744,6 +746,7 @@ module ArchSpec
           current
         elsif names.any?
           set_fallback_visibility(path, owner, names, forced_scope || default_scope, visibility)
+          set_generated_visibility(path, owner, names, forced_scope || default_scope, visibility)
           visit(path, node, current_constant: owner, namespace: namespace, nesting: nesting,
                             visibility: current, default_scope: default_scope,
                             forced_method_owner: forced_method_owner)
@@ -764,7 +767,7 @@ module ArchSpec
       def record_generated_method(path, node, message, owner, location, visibility, scope)
         return unless owner && node.receiver.nil? && GENERATED_METHOD_MACROS.key?(message)
 
-        @generated_methods << GeneratedMethod.new(path, owner, message, node, location, visibility, scope)
+        @generated_methods << GeneratedMethod.new(path, owner, message, node, location, visibility, scope, {})
       end
 
       # Worker.prepend(Poller) mixes Poller into Worker, not into the class
@@ -799,7 +802,7 @@ module ArchSpec
                 adder,
                 accessor,
                 location: generated.location,
-                visibility: generated.visibility
+                visibility: generated.overrides.fetch(accessor, generated.visibility)
               )
             end
           end
@@ -889,6 +892,21 @@ module ArchSpec
           else
             fallback
           end
+        end
+      end
+
+      # Applies only to macros already recorded, and only to names each one can
+      # define: a name made private before the macro defines it does not carry over.
+      def set_generated_visibility(path, owner, names, scope, visibility)
+        overrides = names.to_h { |name| [name.unescaped.to_sym, visibility] }
+        @generated_methods.map! do |generated|
+          next generated unless generated.path == path && generated.owner == owner && generated.scope == scope
+
+          possible = symbol_arguments(generated.node).flat_map { |name| accessors_for(generated.message, name) }
+          relevant = overrides.slice(*possible)
+          next generated if relevant.empty?
+
+          generated.with(overrides: generated.overrides.merge(relevant))
         end
       end
 
