@@ -116,7 +116,7 @@ module ArchSpec
             target, resolved = reference_target(definition.superclass, path)
             fallback = syntax.superclass_fallback(name, path)
             target = fallback if fallback
-            constant.superclass = resolved || target
+            constant.superclass = resolved ? "::#{resolved}" : target
             add_ancestry_edge(graph, :inherits_from, name, definition, definition.superclass, target, resolved)
           end
 
