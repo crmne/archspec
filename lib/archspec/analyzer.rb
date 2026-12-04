@@ -15,7 +15,7 @@ module ArchSpec
     def analyze(definition, root:, include_facts: true)
       root = File.expand_path(root)
       graph = Graph.new(root)
-      syntax = SyntaxOverlay.new
+      syntax = SyntaxOverlay.new(method_macros: definition.method_macros)
       index_paths = []
 
       all_extensions = SOURCES.flat_map(&:extensions)
@@ -178,6 +178,12 @@ module ArchSpec
         send
       ].freeze
 
+      # Calls that take a method body (a block, or a literal lambda or proc):
+      # it runs per call, not at load.
+      METHOD_BODY_MESSAGES = %i[define_method define_singleton_method].freeze
+
+      REQUIRE_MESSAGES = %i[require require_relative].freeze
+
       GENERATED_METHOD_MACROS = {
         attr_reader: %i[reader],
         attr_writer: %i[writer],
@@ -229,7 +235,18 @@ module ArchSpec
 
       attr_reader :constant_sites, :call_sites
 
-      def initialize
+      # +method_macros+ are the project's own macros, from Archspec.rb. Each
+      # one defines a plain method per name, like +attr_reader+.
+      def initialize(method_macros: {})
+        handled = [GENERATED_METHOD_MACROS.keys, VISIBILITY_MODIFIERS.keys, MIXIN_EDGE_TYPES.keys,
+                   DYNAMIC_MESSAGES, METHOD_BODY_MESSAGES, REQUIRE_MESSAGES]
+        built_in = method_macros.keys.find { |name| handled.any? { |names| names.include?(name) } }
+        raise Error, "defines_methods #{built_in} is built in" if built_in
+
+        @macros = GENERATED_METHOD_MACROS.merge(method_macros.transform_values { %i[reader] })
+        @method_macros = method_macros
+        @method_body_depth = 0
+        @method_bodies = {}.compare_by_identity
         @constant_sites = []
         @constant_sites_by_path = Hash.new { |hash, key| hash[key] = [] }
         @call_sites = []
@@ -352,6 +369,12 @@ module ArchSpec
       def visit(path, node, current_constant: nil, namespace: [], nesting: [], visibility: :public,
                 default_scope: :instance, forced_method_owner: nil)
         return unless node
+
+        if @method_bodies.delete(node)
+          return visit_method_body(path, node, current_constant: current_constant, namespace: namespace,
+                                               nesting: nesting, visibility: visibility, default_scope: default_scope,
+                                               forced_method_owner: forced_method_owner)
+        end
 
         case node
         when Prism::ProgramNode, Prism::StatementsNode
@@ -588,9 +611,28 @@ module ArchSpec
           }
         end
 
-        visit_children(path, node, current_constant: forced_method_owner || current_constant,
-                                   namespace: namespace, nesting: nesting, default_scope: scope,
-                                   forced_method_owner: forced_method_owner)
+        # The receiver runs at load, in the enclosing scope. The parameters and
+        # body run per call, in the defined method's scope.
+        visit(path, node.receiver, current_constant: forced_method_owner || current_constant,
+                                   namespace: namespace, nesting: nesting, visibility: visibility,
+                                   default_scope: default_scope, forced_method_owner: forced_method_owner)
+        [node.parameters, node.body].each do |child|
+          visit_method_body(path, child, current_constant: forced_method_owner || current_constant,
+                                         namespace: namespace, nesting: nesting, default_scope: scope,
+                                         forced_method_owner: forced_method_owner)
+        end
+      end
+
+      # A method body runs per call, not at load, so a project macro called in
+      # it defines nothing.
+      def visit_method_body(path, node, current_constant:, namespace:, nesting:, default_scope:,
+                            forced_method_owner:, visibility: :public)
+        @method_body_depth += 1
+        visit(path, node, current_constant: current_constant, namespace: namespace, nesting: nesting,
+                          visibility: visibility, default_scope: default_scope,
+                          forced_method_owner: forced_method_owner)
+      ensure
+        @method_body_depth -= 1
       end
 
       def visit_call(path, node, current_constant:, namespace:, nesting:, visibility:, default_scope:,
@@ -649,9 +691,29 @@ module ArchSpec
           }
         end
 
+        define_method_bodies(node, message).each { |body| @method_bodies[body] = true }
         visit_children(path, node, current_constant: owner, namespace: namespace, nesting: nesting,
                                    visibility: visibility, default_scope: default_scope,
                                    forced_method_owner: forced_method_owner)
+      end
+
+      # The body of a define_method: a literal block, or a literal lambda or
+      # proc passed with & or as the second argument. Any other expression,
+      # such as &command(:borrow), is evaluated at load.
+      def define_method_bodies(node, message)
+        return [] unless METHOD_BODY_MESSAGES.include?(message)
+        return [node.block] if node.block.is_a?(Prism::BlockNode)
+
+        given = node.block.is_a?(Prism::BlockArgumentNode) ? node.block.expression : node.arguments&.arguments&.[](1)
+        [literal_proc_body(given)].compact
+      end
+
+      def literal_proc_body(node)
+        node = node.body.body.first while node.is_a?(Prism::ParenthesesNode) && node.body&.body&.one?
+        return node if node.is_a?(Prism::LambdaNode)
+        return unless node.is_a?(Prism::CallNode) && node.receiver.nil? && %i[lambda proc].include?(node.name)
+
+        node.block if node.block.is_a?(Prism::BlockNode)
       end
 
       def record_constant_site(path, node, current_constant, nesting)
@@ -765,7 +827,9 @@ module ArchSpec
       end
 
       def record_generated_method(path, node, message, owner, location, visibility, scope)
-        return unless owner && node.receiver.nil? && GENERATED_METHOD_MACROS.key?(message)
+        return unless owner && node.receiver.nil? && @macros.key?(message)
+        # A project macro called inside a method body runs per call, not at load.
+        return if @method_body_depth.positive? && @method_macros.key?(message)
 
         @generated_methods << GeneratedMethod.new(path, owner, message, node, location, visibility, scope, {})
       end
@@ -911,7 +975,7 @@ module ArchSpec
       end
 
       def accessors_for(message, name)
-        kinds = GENERATED_METHOD_MACROS.fetch(message)
+        kinds = @macros.fetch(message)
         accessors = []
         accessors << name if kinds.include?(:reader)
         accessors << :"#{name}=" if kinds.include?(:writer)
@@ -921,6 +985,8 @@ module ArchSpec
       end
 
       def generated_method_names(constant, node, message)
+        return first_argument_name(node) if @method_macros[message] == :first_argument
+
         names = symbol_arguments(node)
         return names unless SINGLE_NAME_MACROS.include?(message)
         return names if message == :attribute && current_attributes?(constant)
@@ -930,6 +996,11 @@ module ArchSpec
 
       def current_attributes?(constant)
         constant.superclass.to_s.sub(/\A::/, '') == 'ActiveSupport::CurrentAttributes'
+      end
+
+      # +command name, :get+ defines nothing: the first argument is not a literal.
+      def first_argument_name(node)
+        [literal_name(node.arguments&.arguments&.first)].compact
       end
 
       def symbol_arguments(node)
@@ -952,7 +1023,7 @@ module ArchSpec
       end
 
       def literal_require_argument(node)
-        return unless %i[require require_relative].include?(node.message.to_sym)
+        return unless REQUIRE_MESSAGES.include?(node.message.to_sym)
         return if node.receiver
 
         first_argument = node.arguments&.arguments&.first

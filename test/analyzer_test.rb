@@ -1025,6 +1025,154 @@ class AnalyzerTest < ArchSpecTest
     end
   end
 
+  def test_project_method_macros_define_methods_like_built_in_macros
+    with_project do |root|
+      write "#{root}/app/services/library.rb", <<~RUBY
+        class Library < Service
+          memoize :total, 'count'
+          command :borrow, { book_id: Integer }, Loan do
+          end
+          command :renew, :loud
+          command name, :loud_dynamic
+
+          self.memoize :ignored
+          Library.command :also_ignored
+
+          def find; end
+          command :find
+
+          def run(mode = command(:not_at_load_default))
+            command :not_at_load
+          end
+
+          define_method(:retry) { command :not_at_load_either }
+          define_method(command(:loaded_argument)) {}
+          def (command :loaded_receiver).ping; end
+
+          class << self
+            command :catalog
+          end
+
+          private
+
+          memoize :secret
+        end
+      RUBY
+
+      definition = ArchSpec.define do
+        component :services, in: 'app/services/**/*.rb'
+        defines_methods :memoize
+        defines_methods :command, from: :first_argument
+      end
+
+      library = ArchSpec::Analyzer.analyze(definition, root: root).constants_named('Library').first
+
+      assert_equal %i[borrow count find loaded_argument loaded_receiver renew run secret total],
+                   library.instance_methods.to_a.sort
+      assert_equal %i[catalog], library.class_methods.to_a
+      assert_equal :private, library.method_definitions.find { |method| method.name == :secret }.visibility
+      assert_equal 1, library.method_definitions.count { |method| method.name == :find }
+    end
+  end
+
+  def test_project_macro_in_a_def_receiver_runs_in_the_enclosing_scope
+    with_project do |root|
+      write "#{root}/app/services/catalog.rb", <<~RUBY
+        class Catalog
+          class << self
+            command :listing
+            def (command(:shelf)).ping; end
+
+            private
+
+            def (command(:hidden)).ping; end
+          end
+        end
+      RUBY
+
+      definition = ArchSpec.define do
+        component :services, in: 'app/services/**/*.rb'
+        defines_methods :command, from: :first_argument
+      end
+
+      catalog = ArchSpec::Analyzer.analyze(definition, root: root).constants_named('Catalog').first
+
+      assert_equal %i[hidden listing shelf], catalog.class_methods.to_a.sort
+      assert_empty catalog.instance_methods.to_a
+      assert_equal :private, catalog.method_definitions.find { |method| method.name == :hidden }.visibility
+    end
+  end
+
+  def test_only_the_literal_body_of_define_method_runs_per_call
+    with_project do |root|
+      write "#{root}/app/services/desk.rb", <<~RUBY
+        class Desk
+          define_method(:lend, &command(:checkout))
+          define_method(:hold) { command :reserve }
+          define_method(:renew, &-> { command :prolong })
+          define_method(:fine, lambda { command :charge })
+          define_method(:shelve, proc { command :sort })
+          define_method(:waive, (-> { command :forgive }))
+        end
+      RUBY
+
+      definition = ArchSpec.define do
+        component :services, in: 'app/services/**/*.rb'
+        defines_methods :command, from: :first_argument
+      end
+
+      desk = ArchSpec::Analyzer.analyze(definition, root: root).constants_named('Desk').first
+
+      assert_equal %i[checkout], desk.instance_methods.to_a
+    end
+  end
+
+  def test_private_with_names_after_a_project_macro_hides_only_those_methods
+    with_project do |root|
+      write "#{root}/app/services/ledger.rb", <<~RUBY
+        class Ledger
+          memoize :total, :count
+          private :total
+
+          class << self
+            memoize :rates
+            private :rates
+          end
+        end
+      RUBY
+
+      definition = ArchSpec.define do
+        component :services, in: 'app/services/**/*.rb'
+        defines_methods :memoize
+      end
+
+      ledger = ArchSpec::Analyzer.analyze(definition, root: root).constants_named('Ledger').first
+      visibility = ledger.method_definitions.to_h { |method| [[method.name, method.scope], method.visibility] }
+
+      assert_equal :private, visibility[[:total, :instance]]
+      assert_equal :public, visibility[[:count, :instance]]
+      assert_equal :private, visibility[[:rates, :class]]
+    end
+  end
+
+  def test_defines_methods_rejects_names_archspec_already_handles
+    %i[has_many private include define_method define_singleton_method require require_relative].each do |name|
+      error = assert_raises(ArchSpec::Error) do
+        with_project { |root| ArchSpec::Analyzer.analyze(ArchSpec.define { defines_methods name }, root: root) }
+      end
+
+      assert_equal "defines_methods #{name} is built in", error.message
+    end
+  end
+
+  def test_defines_methods_rejects_a_bad_name_or_from_option
+    bad_name = assert_raises(ArchSpec::Error) { ArchSpec.define { defines_methods nil } }
+    bad_option = assert_raises(ArchSpec::Error) { ArchSpec.define { defines_methods :command, from: :last_argument } }
+
+    assert_equal 'defines_methods needs a symbol or string, got nil', bad_name.message
+    assert_equal 'defines_methods command from: must be :all_arguments or :first_argument', bad_option.message
+  end
+
   def test_constant_assignments_define_constants
     with_project do |root|
       write "#{root}/app/models/billing.rb", <<~RUBY
