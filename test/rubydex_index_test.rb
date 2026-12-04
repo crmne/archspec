@@ -107,6 +107,34 @@ class RubydexIndexTest < ArchSpecTest
     end
   end
 
+  def test_resolved_superclasses_are_not_reresolved_against_nested_constants
+    with_project do |root|
+      write "#{root}/app/application_record.rb", <<~RUBY
+        class ApplicationRecord < ActiveRecord::Base
+        end
+      RUBY
+      write "#{root}/app/engine/application_record.rb", <<~RUBY
+        module Engine
+          class ApplicationRecord < ::ApplicationRecord
+          end
+        end
+      RUBY
+      write "#{root}/app/engine/invoice.rb", <<~RUBY
+        module Engine
+          class Invoice < ApplicationRecord
+          end
+        end
+      RUBY
+
+      graph = analyze(root)
+
+      assert_equal %w[ApplicationRecord ActiveRecord::Base],
+                   graph.ancestor_names('Engine::ApplicationRecord').first.to_a
+      assert_equal %w[Engine::ApplicationRecord ApplicationRecord ActiveRecord::Base],
+                   graph.ancestor_names('Engine::Invoice').first.to_a
+    end
+  end
+
   private
 
   def analyze(root)

@@ -1030,7 +1030,7 @@ class AnalyzerTest < ArchSpecTest
 
       fallback = graph.constants_named('Billing::Fallback').first
       assert_equal :class, fallback.kind
-      assert_equal 'Billing::Error', fallback.superclass
+      assert_equal '::Billing::Error', fallback.superclass
       inheritance = graph.edges.find do |edge|
         edge.type == :inherits_from && edge.from_constant == 'Billing::Fallback'
       end
