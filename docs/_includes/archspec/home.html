@@ -1,0 +1,313 @@
+{%- comment -%}
+  ArchSpec home page. Every terminal output below was captured from
+  `archspec check` and `archspec explain` on small fixture apps; the
+  numbers in "Checked against" come from `rake torture` (2026-12-05).
+  Sources: docs/research/2026-12-05-seo.md.
+{%- endcomment -%}
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"ArchSpec","description":"{{ page.description }}","url":"{{ site.url }}/","codeRepository":"https://github.com/crmne/archspec","programmingLanguage":"Ruby","runtimePlatform":"Ruby 3.2 or newer","license":"https://opensource.org/licenses/MIT","author":{"@type":"Person","name":"Carmine Paolino","url":"https://paolino.me"}}
+</script>
+<div class="as">
+
+<header class="as-hero">
+  <div class="as-hero-text">
+    <h1><span class="as-name">ArchSpec:</span> executable architecture specifications for Ruby and&nbsp;Rails.</h1>
+    <p class="as-sub">Write your Rails conventions in one Ruby file, and <code>archspec check</code> fails CI when a change breaks one, whether a person or a coding agent wrote it.</p>
+    {% include archspec/install_box.html %}
+    <p class="as-star">{% include github_star_button.html show_count=true %}</p>
+    <p class="as-after">Free and open source (MIT) · <a href="{{ '/getting-started/' | relative_url }}">Get started</a> · <a href="{{ '/how-it-works/' | relative_url }}">How it works</a> · <a href="{{ '/rules/' | relative_url }}">Rules</a></p>
+  </div>
+
+  <div class="as-show" data-as-show>
+    <div class="as-tabs" role="tablist" aria-label="Examples">
+      <button type="button" role="tab" aria-selected="true" data-as-tab="0">Services</button>
+      <button type="button" role="tab" aria-selected="false" data-as-tab="1">Models</button>
+      <button type="button" role="tab" aria-selected="false" data-as-tab="2">Modular monolith</button>
+    </div>
+
+    <div class="as-pane" data-as-pane="0">
+      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/rules/methods/' | relative_url }}">Method rules</a></div>
+{% highlight ruby %}
+component :services, in: "app/services/**/*.rb"
+
+services.cannot_call :render, :redirect_to
+{% endhighlight %}
+      </div>
+      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
+<pre><span class="t-err">[error]</span> services must not call #render <span class="t-dim">[methods.forbid]</span>
+
+app/services/create_user.rb:7:5
+
+<span class="t-dim">    6 │</span>     # Show the form again with the errors.
+<span class="t-hot">  → 7 │</span>     render :new
+<span class="t-dim">      │</span>     <span class="t-hot">^~~~~~~~~~~</span>
+<span class="t-dim">    8 │</span>   end
+
+  <span class="t-dim">note:</span> CreateUser calls render
+
+1 architecture violation found.</pre>
+      </div>
+    </div>
+
+    <div class="as-pane" data-as-pane="1" hidden>
+      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/rules/dependencies/' | relative_url }}">Dependency rules</a></div>
+{% highlight ruby %}
+component :models, in: "app/models/**/*.rb"
+component :controllers, in: "app/controllers/**/*.rb"
+
+models.cannot_use :controllers
+{% endhighlight %}
+      </div>
+      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
+<pre><span class="t-err">[error]</span> models must not depend on controllers <span class="t-dim">[dependencies.forbid]</span>
+
+app/models/user.rb:2:22
+
+<span class="t-dim">    1 │</span> class User &lt; ApplicationRecord
+<span class="t-hot">  → 2 │</span>   def welcome_path = UsersController.new.welcome_path
+<span class="t-dim">      │</span>                      <span class="t-hot">^~~~~~~~~~~~~~~</span>
+<span class="t-dim">    3 │</span> end
+
+  <span class="t-dim">note:</span> User references UsersController
+
+1 architecture violation found.</pre>
+      </div>
+    </div>
+
+    <div class="as-pane" data-as-pane="2" hidden>
+      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/architectures/modular-monolith/' | relative_url }}">Modular monolith</a></div>
+{% highlight ruby %}
+architecture :modular_monolith,
+  components: {
+    billing: "packs/billing/**/*.rb",
+    catalog: "packs/catalog/**/*.rb"
+  },
+  allow: { billing: %i[catalog] },
+  public: { catalog: "packs/catalog/app/public/**/*.rb" }
+{% endhighlight %}
+      </div>
+      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
+<pre><span class="t-err">[error]</span> Catalog::Product is private to catalog <span class="t-dim">[dependencies.privacy]</span>
+
+packs/billing/app/models/invoice.rb:4:7
+
+<span class="t-dim">    3 │</span>     def total(sku)
+<span class="t-hot">  → 4 │</span>       Catalog::Product.find_by!(sku:).price
+<span class="t-dim">      │</span>       <span class="t-hot">^~~~~~~~~~~~~~~~</span>
+<span class="t-dim">    5 │</span>     end
+
+  <span class="t-dim">note:</span> Billing::Invoice references Catalog::Product
+
+1 architecture violation found.</pre>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section class="as-problem">
+  <h2>Your conventions live in review comments</h2>
+  <p>Models never call controllers. Services never render. Packs go through each other's public API. Your team knows these rules, and they live in pull request comments, onboarding docs and a few people's heads.</p>
+  <p>Coding agents read none of those, and review catches only what it remembers. ArchSpec turns each rule into a line of Ruby and checks every change against all of them.</p>
+</section>
+
+<section class="as-scene">
+  <div class="as-scene-text">
+    <h2>An agent's change fails before you review it</h2>
+    <p>Run <code>archspec check</code> after every edit, or name the files that changed. It still reads the whole project, so references resolve, and reports only those files.</p>
+    <p>The failure points at the line and says which rule it broke. The agent fixes the code, not the spec. <a href="{{ '/checking-ai-written-code/' | relative_url }}">Checking AI-written code</a></p>
+  </div>
+  <figure class="as-term as-agent">
+    <div class="as-bar"><i></i><i></i><i></i><span>coding agent</span></div>
+<pre><span class="t-you">&gt;</span> Show the signup form again when saving fails
+
+<span class="t-ag">●</span> Updated app/services/create_user.rb
+<span class="t-ag">●</span> Bash(bundle exec archspec check app/services)
+  <span class="t-err">[error]</span> services must not call #render <span class="t-dim">[methods.forbid]</span>
+
+  app/services/create_user.rb:7:5
+
+<span class="t-hot">    → 7 │</span>     render :new
+<span class="t-dim">        │</span>     <span class="t-hot">^~~~~~~~~~~</span>
+
+    <span class="t-dim">note:</span> CreateUser calls render
+
+<span class="t-ag">●</span> Services don't render in this app. Moving
+  the render to UsersController#create.
+<span class="t-ag">●</span> Bash(bundle exec archspec check app/services)
+  <span class="t-ok">ArchSpec passed: 5 files, 5 constants, 17 facts checked.</span></pre>
+    <figcaption>A scripted session. The two <code>archspec</code> outputs are real, from the fixture app above.</figcaption>
+  </figure>
+</section>
+
+<section class="as-scene">
+  <div class="as-scene-text">
+    <h2>Start from an architecture you already know</h2>
+    <p>Nine are written already. Take one in a line, point it at your folders, and add your own rules on top.</p>
+    <ul class="as-archs">
+      <li><a href="{{ '/architectures/rails/' | relative_url }}">Rails</a></li>
+      <li><a href="{{ '/architectures/vanilla-rails/' | relative_url }}">Vanilla Rails, no service objects</a></li>
+      <li><a href="{{ '/architectures/modular-monolith/' | relative_url }}">Modular monolith</a></li>
+      <li><a href="{{ '/architectures/layered/' | relative_url }}">Layered</a></li>
+      <li><a href="{{ '/architectures/hexagonal/' | relative_url }}">Hexagonal</a></li>
+      <li><a href="{{ '/architectures/clean/' | relative_url }}">Clean</a></li>
+      <li><a href="{{ '/architectures/cqrs/' | relative_url }}">CQRS</a></li>
+      <li><a href="{{ '/architectures/event-driven/' | relative_url }}">Event-driven</a></li>
+      <li><a href="{{ '/architectures/ruby-conventions/' | relative_url }}">Ruby conventions</a></li>
+    </ul>
+  </div>
+  <div class="as-win as-code">
+    <div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span></div>
+{% highlight ruby %}
+# 37signals style: rich models, thin controllers,
+# and no service objects.
+architecture :vanilla_rails
+
+# Or packs that only talk through a public API.
+architecture :modular_monolith,
+  components: {
+    billing: "packs/billing/**/*.rb",
+    catalog: "packs/catalog/**/*.rb"
+  },
+  allow: { billing: %i[catalog] },
+  public: { catalog: "packs/catalog/app/public/**/*.rb" }
+{% endhighlight %}
+  </div>
+</section>
+
+<section class="as-scene">
+  <div class="as-scene-text">
+    <h2>Adopt it in an app that already breaks the rules</h2>
+    <p>Record today's violations in a todo file, and only new ones fail the build. Fix one and it must leave the list too, so the list only shrinks.</p>
+    <p><a href="{{ '/cli/#todo' | relative_url }}">Todo files</a></p>
+  </div>
+  <figure class="as-term">
+    <div class="as-bar"><i></i><i></i><i></i><span>terminal</span></div>
+<pre><span class="t-you">$</span> bundle exec archspec check --update-todo
+Updated archspec_todo.yml with 1 entry.
+
+<span class="t-you">$</span> bundle exec archspec check --check-todo
+<span class="t-ok">ArchSpec passed: 5 files, 5 constants, 17 facts checked.</span></pre>
+    <figcaption>In <code>Archspec.rb</code>: <code>todo "archspec_todo.yml"</code>. Use <code>--check-todo</code> in CI.</figcaption>
+  </figure>
+</section>
+
+<section class="as-scene">
+  <div class="as-scene-text">
+    <h2>Every failure says why</h2>
+    <p><code>archspec explain</code> shows which component a file belongs to and why, what it depends on, what depends on it, and anything the analysis couldn't prove.</p>
+    <p><a href="{{ '/cli/#explain' | relative_url }}">explain</a></p>
+  </div>
+  <figure class="as-term">
+    <div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec explain app/models/user.rb</span></div>
+<pre>app/models/user.rb
+
+  defined constants: User
+  components:
+    models: matched file pattern app/models/**/*.rb
+  outgoing facts:
+<span class="t-dim">    1:14 │</span> inherits from ApplicationRecord
+<span class="t-dim">    2:22 │</span> references UsersController
+<span class="t-dim">    2:22 │</span> instantiates and invokes UsersController#welcome_path
+  incoming dependencies:
+<span class="t-dim">    3:12 │</span> references User</pre>
+  </figure>
+</section>
+
+<section class="as-proof">
+  <h2>Checked against Discourse, Mastodon and Fizzy</h2>
+  <p class="as-lede">ArchSpec's CI checks every change against Fizzy, and every push to the default branch against Discourse and Mastodon, at pinned commits, so crashes and false positives show up before a release.</p>
+  <div class="as-apps">
+    <a class="as-app" href="https://github.com/discourse/discourse" target="_blank" rel="noreferrer"><span class="as-app-name">Discourse</span><span class="as-app-num">1,899 files in 8.0&nbsp;s</span><span class="as-app-note"><code>architecture :rails</code></span></a>
+    <a class="as-app" href="https://github.com/mastodon/mastodon" target="_blank" rel="noreferrer"><span class="as-app-name">Mastodon</span><span class="as-app-num">1,312 files in 3.5&nbsp;s</span><span class="as-app-note"><code>architecture :rails</code></span></a>
+    <a class="as-app" href="https://github.com/basecamp/fizzy" target="_blank" rel="noreferrer"><span class="as-app-name">Fizzy, by 37signals</span><span class="as-app-num">391 files in 0.9&nbsp;s</span><span class="as-app-note"><code>architecture :vanilla_rails</code></span></a>
+    <a class="as-app" href="https://github.com/crmne/ruby_llm" target="_blank" rel="noreferrer"><span class="as-app-name">RubyLLM</span><span class="as-app-num">533 files, 0 violations</span><span class="as-app-note">a 455-line spec, run in its CI</span></a>
+  </div>
+  <p class="as-foot">One run each of <code>archspec check</code> on an AMD Ryzen 9 9900X, 5 December 2026, ArchSpec 1.3.0. The timer covers the check alone, and no app was booted.</p>
+</section>
+
+<section class="as-sample">
+  <h2>Your rules, in plain Ruby</h2>
+  <p class="as-lede">Components are globs or class hierarchies. Rules read like the sentence you'd write in a review.</p>
+  <div class="as-win as-code">
+    <div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><button type="button" class="as-copy" data-as-copy>Copy</button></div>
+{% highlight ruby %}
+component :controllers, in: "app/controllers/**/*.rb"
+component :models, in: "app/models/**/*.rb"
+component :services, in: "app/services/**/*.rb"
+component :records, descendants_of: "ApplicationRecord"
+
+controllers.can_only_use :models, :services
+models.cannot_use :controllers
+services.cannot_call :render, :redirect_to, :params, :session,
+  because: "services do not own the HTTP response"
+models.cannot_call :find_by_sql, receiver: "ActiveRecord::Base"
+services.cannot_instantiate_and_invoke
+{% endhighlight %}
+  </div>
+</section>
+
+<section class="as-compare">
+  <h2>If you know ArchUnit or Packwerk</h2>
+  <dl>
+    <div><dt>ArchUnit</dt><dd>ArchUnit unit-tests Java architecture. ArchSpec does that job for Ruby: it reads your source, keeps every rule in one file, and needs no test runner.</dd></div>
+    <div><dt>Packwerk</dt><dd>Packwerk checks constant references between packages you declare in <code>package.yml</code> files. ArchSpec checks references and public APIs too, plus method calls, protocols, naming and layers, from one <code>Archspec.rb</code>.</dd></div>
+  </dl>
+</section>
+
+<section class="as-more">
+  <h2>Also checks</h2>
+  <div class="as-groups">
+    <div>
+      <h3>Boundaries</h3>
+      <dl>
+        <div><dt><a href="{{ '/rules/dependencies/' | relative_url }}">Dependencies</a></dt><dd>Who may use whom, in both directions.</dd></div>
+        <div><dt><a href="{{ '/rules/dependencies/#public-api' | relative_url }}">Public APIs</a></dt><dd>Other components go through the front door.</dd></div>
+        <div><dt><a href="{{ '/rules/cycles/' | relative_url }}">Layers and cycles</a></dt><dd>Dependencies point one way.</dd></div>
+        <div><dt><a href="{{ '/rules/concerns/' | relative_url }}">Concerns</a></dt><dd>A concern never depends on the classes that include it.</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h3>Rails</h3>
+      <dl>
+        <div><dt><a href="{{ '/rules/methods/' | relative_url }}">Controller APIs</a></dt><dd><code>render</code>, <code>params</code> and <code>session</code> stay out of models and services.</dd></div>
+        <div><dt><a href="{{ '/association-reflection/' | relative_url }}">Associations and validators</a></dt><dd>Dependencies Rails resolves at runtime, recorded once and checked statically.</dd></div>
+        <div><dt><a href="{{ '/rules/constants/' | relative_url }}">Constants</a></dt><dd>Keep a constant like <code>Current</code> out of jobs.</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h3>Shape of the code</h3>
+      <dl>
+        <div><dt><a href="{{ '/rules/protocols/' | relative_url }}">Protocols</a></dt><dd>Require methods and signatures, like <code>call(amount, actor:)</code>.</dd></div>
+        <div><dt><a href="{{ '/rules/naming/' | relative_url }}">Naming</a></dt><dd>No <code>get_</code> or <code>set_</code>; <code>with_x</code> comes with <code>without_x</code>.</dd></div>
+        <div><dt><a href="{{ '/rules/objects/' | relative_url }}">One-shot objects</a></dt><dd>No <code>Something.new(...).call</code> command objects.</dd></div>
+        <div><dt><a href="{{ '/rules/components/' | relative_url }}">Empty folders</a></dt><dd><code>app/services</code> stays empty in vanilla Rails.</dd></div>
+      </dl>
+    </div>
+    <div>
+      <h3>Your workflow</h3>
+      <dl>
+        <div><dt><a href="{{ '/cli/#check' | relative_url }}">JSON output</a></dt><dd><code>--format json</code> for scripts and agents.</dd></div>
+        <div><dt><a href="{{ '/configuration/#suppressions' | relative_url }}">Suppressions with a reason</a></dt><dd>One line, one rule, and why.</dd></div>
+        <div><dt><a href="{{ '/framework-integrations/' | relative_url }}">Other frameworks</a></dt><dd>Macro libraries can supply their own facts.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="as-didnt">
+  <h2>Things it doesn't need</h2>
+  <dl>
+    <div><dt>Your app booted</dt><dd>Checks read source with Rubydex and Prism: no database, no environment. <a href="{{ '/association-reflection/' | relative_url }}">Rails reflection</a> is opt-in and boots once, in its own process.</dd></div>
+    <div><dt>AI</dt><dd>Plain static analysis. The same code gets the same answer on every run.</dd></div>
+    <div><dt>A config file per folder</dt><dd>One <code>Archspec.rb</code> at the root holds every component and rule.</dd></div>
+    <div><dt>Zeitwerk name checks</dt><dd>Zeitwerk already does that. <a href="{{ '/rails/#check-names' | relative_url }}">Add one line to CI</a>.</dd></div>
+  </dl>
+</section>
+
+<section class="as-close">
+  <h2>Your architecture, checked on every change.</h2>
+  {% include archspec/install_box.html %}
+  <p class="as-after"><a href="{{ '/getting-started/' | relative_url }}">Get started</a> · <a href="{{ '/configuration/' | relative_url }}">Configuration</a> · <a href="https://github.com/crmne/archspec" target="_blank" rel="noreferrer">Source</a></p>
+</section>
+
+</div>
