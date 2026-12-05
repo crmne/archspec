@@ -60,8 +60,22 @@ defaults:
 jekyll_vitepress:
   version:
     file: ../lib/archspec/version.rb
+  nav_cta:
+    text: Get started
+    url: /getting-started/
   seo:
     page_type: TechArticle
+    software:
+      repository: https://github.com/crmne/archspec
+      language: Ruby
+      runtime: Ruby 3.2 or newer
+      license: https://opensource.org/licenses/MIT
+      keywords:
+        - architecture linter
+        - static analysis
+        - Ruby
+        - Rails
+        - modular monolith
     image:
       path: /assets/images/archspec-social.png
       alt: "ArchSpec: executable architecture specifications for Ruby and Rails"

@@ -2,5 +2,5 @@
 
 source 'https://rubygems.org'
 
-gem 'jekyll-vitepress-theme'
+gem 'jekyll-vitepress-theme', '~> 1.15'
 gem 'webrick'
