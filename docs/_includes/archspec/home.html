@@ -10,99 +10,102 @@
 <div class="as">
 
 <header class="as-hero">
-  <div class="as-hero-text">
-    <h1><span class="as-name">ArchSpec:</span> executable architecture specifications for Ruby and&nbsp;Rails.</h1>
-    <p class="as-sub">Write your Rails conventions in one Ruby file, and <code>archspec check</code> fails CI when a change breaks one, whether a person or a coding agent wrote it.</p>
-    {% include archspec/install_box.html %}
-    <p class="as-star">{% include github_star_button.html show_count=true %}</p>
-    <p class="as-after">Free and open source (MIT) · <a href="{{ '/getting-started/' | relative_url }}">Get started</a> · <a href="{{ '/how-it-works/' | relative_url }}">How it works</a> · <a href="{{ '/rules/' | relative_url }}">Rules</a></p>
+  <h1><span class="as-name">ArchSpec:</span> executable architecture specifications for Ruby and&nbsp;Rails.</h1>
+  <p class="as-sub">Write your Rails conventions in one Ruby file, and <code>archspec check</code> fails CI when a change breaks one, whether a person or a coding agent wrote it.</p>
+  {% include archspec/install_box.html %}
+  <p class="as-star">{% include github_star_button.html show_count=true %}</p>
+  <p class="as-after">Free and open source (MIT) · <a href="{{ '/getting-started/' | relative_url }}">Get started</a> · <a href="{{ '/how-it-works/' | relative_url }}">How it works</a> · <a href="{{ '/rules/' | relative_url }}">Rules</a></p>
+</header>
+
+<section class="as-show" data-as-show aria-labelledby="as-show-title">
+  <h2 id="as-show-title" class="as-show-title">What it found in Discourse, Mastodon and Fizzy</h2>
+  <div class="as-tabs" role="tablist" aria-label="Real findings">
+    <button type="button" role="tab" aria-selected="true" aria-controls="as-pane-0" id="as-tab-0" data-as-tab="0">Discourse</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="as-pane-1" id="as-tab-1" data-as-tab="1">Mastodon</button>
+    <button type="button" role="tab" aria-selected="false" aria-controls="as-pane-2" id="as-tab-2" data-as-tab="2">Fizzy</button>
   </div>
 
-  <div class="as-show" data-as-show>
-    <div class="as-tabs" role="tablist" aria-label="Examples">
-      <button type="button" role="tab" aria-selected="true" data-as-tab="0">Services</button>
-      <button type="button" role="tab" aria-selected="false" data-as-tab="1">Models</button>
-      <button type="button" role="tab" aria-selected="false" data-as-tab="2">Modular monolith</button>
-    </div>
-
-    <div class="as-pane" data-as-pane="0">
-      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/rules/methods/' | relative_url }}">Method rules</a></div>
+  <div class="as-panes">
+    <div class="as-pane is-active" role="tabpanel" id="as-pane-0" aria-labelledby="as-tab-0" data-as-pane="0">
+      <p class="as-pane-lede">A model asks a controller which period to show. <a href="{{ '/rules/dependencies/' | relative_url }}">Dependency rules</a></p>
+      <div class="as-pane-grid">
+        <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span></div>
 {% highlight ruby %}
-component :services, in: "app/services/**/*.rb"
-
-services.cannot_call :render, :redirect_to
+architecture :rails,
+             controller_api: %i[render redirect_to session cookies flash],
+             share_helpers: true
 {% endhighlight %}
-      </div>
-      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
-<pre><span class="t-err">[error]</span> services must not call #render <span class="t-dim">[methods.forbid]</span>
-
-app/services/create_user.rb:7:5
-
-<span class="t-dim">    6 │</span>     # Show the form again with the errors.
-<span class="t-hot">  → 7 │</span>     render :new
-<span class="t-dim">      │</span>     <span class="t-hot">^~~~~~~~~~~</span>
-<span class="t-dim">    8 │</span>   end
-
-  <span class="t-dim">note:</span> CreateUser calls render
-
-1 architecture violation found.</pre>
-      </div>
-    </div>
-
-    <div class="as-pane" data-as-pane="1" hidden>
-      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/rules/dependencies/' | relative_url }}">Dependency rules</a></div>
-{% highlight ruby %}
-component :models, in: "app/models/**/*.rb"
-component :controllers, in: "app/controllers/**/*.rb"
-
-models.cannot_use :controllers
-{% endhighlight %}
-      </div>
-      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
+        </div>
+        <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>discourse @ 4cac482 $ archspec check</span></div>
 <pre><span class="t-err">[error]</span> models must not depend on controllers <span class="t-dim">[dependencies.forbid]</span>
 
-app/models/user.rb:2:22
+app/models/topic.rb:621:14
 
-<span class="t-dim">    1 │</span> class User &lt; ApplicationRecord
-<span class="t-hot">  → 2 │</span>   def welcome_path = UsersController.new.welcome_path
-<span class="t-dim">      │</span>                      <span class="t-hot">^~~~~~~~~~~~~~~</span>
-<span class="t-dim">    3 │</span> end
+<span class="t-dim">    620 │</span>
+<span class="t-hot">  → 621 │</span>     period = ListController.best_period_for(since)
+<span class="t-dim">        │</span>              <span class="t-hot">^~~~~~~~~~~~~~</span>
+<span class="t-dim">    622 │</span>
 
-  <span class="t-dim">note:</span> User references UsersController
-
-1 architecture violation found.</pre>
+  <span class="t-dim">note:</span> Topic references ListController
+<span class="t-dim">  ⋮</span>
+10 architecture violations found.</pre>
+        </div>
       </div>
     </div>
 
-    <div class="as-pane" data-as-pane="2" hidden>
-      <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span><a href="{{ '/architectures/modular-monolith/' | relative_url }}">Modular monolith</a></div>
+    <div class="as-pane" role="tabpanel" id="as-pane-1" aria-labelledby="as-tab-1" data-as-pane="1">
+      <p class="as-pane-lede">Services include a concern from <code>app/controllers</code>. <a href="{{ '/rules/dependencies/' | relative_url }}">Dependency rules</a></p>
+      <div class="as-pane-grid">
+        <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span></div>
 {% highlight ruby %}
-architecture :modular_monolith,
-  components: {
-    billing: "packs/billing/**/*.rb",
-    catalog: "packs/catalog/**/*.rb"
-  },
-  allow: { billing: %i[catalog] },
-  public: { catalog: "packs/catalog/app/public/**/*.rb" }
+architecture :rails, share_helpers: true
 {% endhighlight %}
+        </div>
+        <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>mastodon @ 163f96c $ archspec check</span></div>
+<pre><span class="t-err">[error]</span> services must not depend on controllers <span class="t-dim">[dependencies.forbid]</span>
+
+app/services/favourite_service.rb:4:11
+
+<span class="t-dim">    3 │</span> class FavouriteService &lt; BaseService
+<span class="t-hot">  → 4 │</span>   include Authorization
+<span class="t-dim">      │</span>           <span class="t-hot">^~~~~~~~~~~~~</span>
+<span class="t-dim">    5 │</span>   include Payloadable
+
+  <span class="t-dim">note:</span> FavouriteService includes Authorization
+<span class="t-dim">  ⋮</span>
+14 architecture violations found.</pre>
+        </div>
       </div>
-      <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>$ bundle exec archspec check</span></div>
-<pre><span class="t-err">[error]</span> Catalog::Product is private to catalog <span class="t-dim">[dependencies.privacy]</span>
+    </div>
 
-packs/billing/app/models/invoice.rb:4:7
+    <div class="as-pane" role="tabpanel" id="as-pane-2" aria-labelledby="as-tab-2" data-as-pane="2">
+      <p class="as-pane-lede">A shared concern reaches back into the models that include it. <a href="{{ '/rules/concerns/' | relative_url }}">Concern rules</a></p>
+      <div class="as-pane-grid">
+        <div class="as-win"><div class="as-bar"><i></i><i></i><i></i><span>Archspec.rb</span></div>
+{% highlight ruby %}
+architecture :vanilla_rails, share_helpers: true
+preset :ruby_conventions
+{% endhighlight %}
+        </div>
+        <div class="as-term"><div class="as-bar"><i></i><i></i><i></i><span>fizzy @ 65bb2f8 $ archspec check</span></div>
+<pre><span class="t-err">[error]</span> Storage::Totaled must not reference its includer Account <span class="t-dim">[concerns.independence]</span>
 
-<span class="t-dim">    3 │</span>     def total(sku)
-<span class="t-hot">  → 4 │</span>       Catalog::Product.find_by!(sku:).price
-<span class="t-dim">      │</span>       <span class="t-hot">^~~~~~~~~~~~~~~~</span>
-<span class="t-dim">    5 │</span>     end
+app/models/concerns/storage/totaled.rb:69:26
 
-  <span class="t-dim">note:</span> Billing::Invoice references Catalog::Product
+<span class="t-dim">    68 │</span>         Storage::Entry.record \
+<span class="t-hot">  → 69 │</span>           account: is_a?(Account) ? self : account,
+<span class="t-dim">       │</span>                          <span class="t-hot">^~~~~~~</span>
+<span class="t-dim">    70 │</span>           board: is_a?(Board) ? self : nil,
 
-1 architecture violation found.</pre>
+  <span class="t-dim">note:</span> Storage::Totaled references Account
+<span class="t-dim">  ⋮</span>
+6 architecture violations found.</pre>
+        </div>
       </div>
     </div>
   </div>
-</header>
+  <p class="as-show-foot">Real output from ArchSpec 1.3.0 on pinned commits of each app, with the specs its CI runs against them. One finding shown per app; <code>⋮</code> marks the rest.</p>
+</section>
 
 <section class="as-problem">
   <h2>Your conventions live in review comments</h2>
@@ -135,7 +138,7 @@ packs/billing/app/models/invoice.rb:4:7
   the render to UsersController#create.
 <span class="t-ag">●</span> Bash(bundle exec archspec check app/services)
   <span class="t-ok">ArchSpec passed: 5 files, 5 constants, 17 facts checked.</span></pre>
-    <figcaption>A scripted session. The two <code>archspec</code> outputs are real, from the fixture app above.</figcaption>
+    <figcaption>A scripted session. The two <code>archspec</code> outputs are real, from a small fixture app.</figcaption>
   </figure>
 </section>
 

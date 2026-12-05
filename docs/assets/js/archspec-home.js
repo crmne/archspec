@@ -1,5 +1,4 @@
-// ArchSpec home page: hero example tabs (auto-advancing until touched) and
-// Copy buttons.
+// ArchSpec home page: the hero's findings tabs and Copy buttons.
 (function () {
   function initShow(show) {
     if (show.dataset.asBound) return;
@@ -7,32 +6,33 @@
 
     var tabs = Array.prototype.slice.call(show.querySelectorAll("[data-as-tab]"));
     var panes = Array.prototype.slice.call(show.querySelectorAll("[data-as-pane]"));
-    var index = 0;
 
-    function select(i) {
-      index = i;
-      tabs.forEach(function (tab, j) { tab.setAttribute("aria-selected", String(i === j)); });
-      panes.forEach(function (pane, j) { pane.hidden = i !== j; });
-    }
-
-    var timer = null;
-    var touched = false;
-    function stop() { if (timer) { window.clearInterval(timer); timer = null; } }
-    function play() {
-      if (timer || touched) return;
-      timer = window.setInterval(function () { select((index + 1) % tabs.length); }, 6000);
+    // Tabs change only when the reader picks one. All panes share one grid
+    // cell (see the CSS), so the panel keeps its height.
+    function select(i, focus) {
+      tabs.forEach(function (tab, j) {
+        tab.setAttribute("aria-selected", String(i === j));
+        tab.tabIndex = i === j ? 0 : -1;
+      });
+      panes.forEach(function (pane, j) {
+        pane.classList.toggle("is-active", i === j);
+        pane.setAttribute("aria-hidden", String(i !== j));
+        if ("inert" in pane) pane.inert = i !== j;
+      });
+      if (focus) tabs[i].focus();
     }
 
     tabs.forEach(function (tab, i) {
-      tab.addEventListener("click", function () { touched = true; stop(); select(i); });
+      tab.addEventListener("click", function () { select(i); });
+      tab.addEventListener("keydown", function (event) {
+        var next = null;
+        if (event.key === "ArrowRight") next = (i + 1) % tabs.length;
+        if (event.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+        if (next !== null) { event.preventDefault(); select(next, true); }
+      });
     });
-    show.addEventListener("mouseenter", stop);
-    show.addEventListener("mouseleave", play);
-    show.addEventListener("focusin", stop);
 
     select(0);
-    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!reduce) play();
   }
 
   function copyText(button) {
