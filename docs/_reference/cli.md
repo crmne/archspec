@@ -147,7 +147,7 @@ User
   file: app/models/user.rb:1
   components:
     models: defined in matched file
-  superclass: ApplicationRecord
+  superclass: ::ApplicationRecord
   resolved ancestors: ApplicationRecord
   unresolved ancestors: ActiveRecord::Base
   instance methods: controller_peek, summary
