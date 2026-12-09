@@ -35,5 +35,35 @@ module ArchSpec
         end
       end
     end
+
+    class PartitionRule
+      def initialize(among)
+        @among = among.map(&:to_sym)
+      end
+
+      def id
+        'components.partition'
+      end
+
+      def evaluate(graph)
+        graph.files.filter_map do |path, file|
+          owners = (graph.component_names_for_path(path).to_a & @among).sort
+          next if owners.size == 1
+
+          if owners.empty?
+            message = "#{file.relative_path} belongs to no component in the partition"
+          else
+            message = "#{file.relative_path} belongs to more than one component in the partition: #{owners.join(', ')}"
+          end
+
+          Diagnostic.new(
+            rule: id,
+            message: message,
+            location: SourceLocation.point(path, 1, 1),
+            evidence: file.relative_path
+          )
+        end
+      end
+    end
   end
 end

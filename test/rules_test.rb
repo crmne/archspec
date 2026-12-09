@@ -1380,6 +1380,187 @@ class RulesTest < ArchSpecTest
     assert_match(/no_cycles references unknown component: controlers/, error.message)
   end
 
+  def test_partition_rejects_unknown_components
+    error = assert_raises(ArchSpec::Error) do
+      ArchSpec.define do
+        component :a, in: 'x/**/*.rb'
+        partition :a, :nope
+      end
+    end
+
+    assert_match(/partition references unknown component: nope/, error.message)
+  end
+
+  def test_partition_requires_a_component
+    error = assert_raises(ArchSpec::Error) do
+      ArchSpec.define do
+        component :a, in: 'x/**/*.rb'
+        partition
+      end
+    end
+
+    assert_match(/partition needs at least one component/, error.message)
+  end
+
+  def test_partition_reports_a_file_in_no_listed_component
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+      write "#{root}/app/jobs/sync_job.rb", "class SyncJob; end\n"
+
+      definition = ArchSpec.define do
+        component :models, in: 'app/models/**/*.rb'
+        component :empty, in: 'app/empty/**/*.rb'
+        partition :models
+      end
+      wider = ArchSpec.define do
+        component :models, in: 'app/models/**/*.rb'
+        component :empty, in: 'app/empty/**/*.rb'
+        partition :models, :empty
+      end
+
+      diagnostics = diagnostics_for(definition, root)
+      diagnostic = diagnostics.first
+
+      assert_equal 1, diagnostics.size
+      assert_equal 'components.partition', diagnostic.rule
+      assert_equal "#{root}/app/jobs/sync_job.rb", diagnostic.location.path
+      assert_equal 1, diagnostic.location.line
+      assert_equal 1, diagnostic.location.column
+      assert_equal 'app/jobs/sync_job.rb belongs to no component in the partition', diagnostic.message
+      assert_equal 'app/jobs/sync_job.rb', diagnostic.evidence
+      assert_equal diagnostic.fingerprint(root: root), diagnostics_for(wider, root).first.fingerprint(root: root)
+    end
+  end
+
+  def test_partition_reports_a_file_in_more_than_one_listed_component
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :a, in: 'app/models/**/*.rb'
+        component :b, in: 'app/models/user.rb'
+        partition :a, :b
+      end
+
+      diagnostics = diagnostics_for(definition, root)
+
+      assert_equal ['components.partition'], diagnostics.map(&:rule)
+      assert_equal 'app/models/user.rb belongs to more than one component in the partition: a, b', diagnostics.first.message
+      assert_equal 'app/models/user.rb', diagnostics.first.evidence
+    end
+  end
+
+  def test_partition_names_overlapping_owners_in_the_same_order_whatever_the_declaration_order
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :b, in: 'app/models/user.rb'
+        component :a, in: 'app/models/**/*.rb'
+        partition :a, :b
+      end
+
+      diagnostics = diagnostics_for(definition, root)
+
+      assert_equal 'app/models/user.rb belongs to more than one component in the partition: a, b', diagnostics.first.message
+    end
+  end
+
+  def test_partition_ignores_components_not_in_the_list
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :billing, in: 'app/models/**/*.rb'
+        component :models, in: 'app/models/**/*.rb'
+        partition :billing
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_partition_accepts_component_names_as_strings
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :models, in: 'app/models/**/*.rb'
+        partition 'models'
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_partition_accepts_an_array_of_component_names
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :models, in: 'app/models/**/*.rb'
+        partition %i[models]
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_two_partitions_report_the_same_overlapping_file_separately
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :a, in: 'app/models/**/*.rb'
+        component :b, in: 'app/models/**/*.rb'
+        component :c, in: 'app/models/**/*.rb'
+        component :d, in: 'app/models/**/*.rb'
+        partition :a, :b
+        partition :c, :d
+      end
+
+      assert_equal 2, diagnostics_for(definition, root).size
+    end
+  end
+
+  def test_partition_counts_ownership_through_constant_selectors
+    with_project do |root|
+      write "#{root}/app/models/billing/invoice.rb", "module Billing; class Invoice; end; end\n"
+      write "#{root}/app/models/record.rb", "class Record; end\n"
+      write "#{root}/app/models/user.rb", "class User < Record; end\n"
+
+      definition = ArchSpec.define do
+        component :billing, namespace: 'Billing'
+        component :records, descendants_of: 'Record'
+        component :base, constants: 'Record'
+        partition :billing, :records, :base
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_partition_carries_a_reason_without_changing_its_fingerprint
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      plain = ArchSpec.define do
+        component :a, in: 'x/**/*.rb'
+        partition :a
+      end
+      explained = ArchSpec.define do
+        component :a, in: 'x/**/*.rb'
+        partition :a, because: 'every file needs an owner'
+      end
+
+      plain_diagnostic = diagnostics_for(plain, root).first
+      explained_diagnostic = diagnostics_for(explained, root).first
+
+      assert_equal plain_diagnostic.fingerprint(root: root), explained_diagnostic.fingerprint(root: root)
+      assert_equal 'every file needs an owner', explained_diagnostic.reason
+    end
+  end
+
   def test_namespace_only_reopenings_do_not_claim_the_constant
     with_project do |root|
       write "#{root}/app/models/project.rb", <<~RUBY

@@ -171,6 +171,20 @@ module ArchSpec
         add_rule(Rules.with_reason(Rules::NoCyclesRule.new(among: among), because))
       end
 
+      # Requires every analyzed file to belong to exactly one of the listed
+      # components. Declare each component before this line.
+      #
+      #   partition :billing, :catalog, :shared
+      #
+      # Rule id: +components.partition+.
+      def partition(*names, because: nil)
+        names = names.flatten
+        raise Error, 'partition needs at least one component' if names.empty?
+
+        DSL.assert_known_components!(self, names, for_rule: 'partition')
+        rule(Rules::PartitionRule.new(names), because: because)
+      end
+
       # Adds a custom rule object. A rule responds to +id+ and
       # <tt>evaluate(graph)</tt>, returning ArchSpec::Diagnostic objects. Use
       # this to extend ArchSpec with project-specific checks.
