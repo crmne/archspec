@@ -132,6 +132,7 @@ architecture :cqrs,
 - **Naming:** conventions on a component's public API, such as banning `get_`/`set_` or pairing `with_x` with `without_x`
 - **Objects:** rules against one-shot `Something.new(...).whatever` command objects
 - **Empty components:** directories that must stay empty, like `app/services` in vanilla Rails
+- **Unmatched paths:** an opt-in rule that fails when an exact path in a component matches no analyzed file, so a renamed file cannot silently leave a component
 - **Suppressions:** narrow local exceptions with a reason
 
 ## Checking Zeitwerk Names
