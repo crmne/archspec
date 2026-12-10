@@ -79,6 +79,30 @@ class CLITest < ArchSpecTest
     end
   end
 
+  def test_config_is_read_as_utf8_whatever_the_locale
+    with_project do |root|
+      write "#{root}/Archspec.rb", <<~RUBY
+        component(:services, in: "app/services/**/*.rb")
+          .must_be_empty(because: "é")
+      RUBY
+      write "#{root}/app/services/signup.rb", "class Signup; end\n"
+      output = StringIO.new
+      error = StringIO.new
+      previous_external = Encoding.default_external
+
+      begin
+        Encoding.default_external = Encoding::US_ASCII
+        status = Dir.chdir(root) { ArchSpec::CLI.run(['check'], output: output, error: error) }
+      ensure
+        Encoding.default_external = previous_external
+      end
+
+      assert_equal '', error.string
+      assert_equal 1, status
+      assert_includes output.string, 'é'
+    end
+  end
+
   def test_malformed_todo_files_are_reported_without_escaping_the_cli
     with_project do |root|
       write "#{root}/Archspec.rb", <<~RUBY
