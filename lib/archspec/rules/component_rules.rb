@@ -35,5 +35,36 @@ module ArchSpec
         end
       end
     end
+
+    # Backs ArchSpec::DSL::Context#no_unmatched_paths. Flags every exact path in
+    # a component's +in:+ that matches no analyzed file.
+    class UnmatchedPathsRule
+      attr_reader :definition
+
+      def initialize(definition)
+        @definition = definition
+      end
+
+      def id
+        'components.unmatched_path'
+      end
+
+      def evaluate(graph)
+        definition.component_specs.each_value.flat_map do |spec|
+          spec.file_locations.filter_map do |pattern, location|
+            next if pattern.strip.empty?
+            next if pattern.match?(Graph::GLOB_CHARACTERS)
+            next if graph.files.key?(File.absolute_path(pattern, graph.root))
+
+            Diagnostic.new(
+              rule: id,
+              message: "#{pattern} in #{spec.name} matches no analyzed file",
+              location: SourceLocation.point(location.path, location.lineno, 1),
+              evidence: pattern
+            )
+          end
+        end
+      end
+    end
   end
 end

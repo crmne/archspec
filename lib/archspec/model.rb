@@ -198,6 +198,8 @@ module ArchSpec
   end
 
   class Graph
+    GLOB_CHARACTERS = /[*?\[{\\]/
+
     DEPENDENCY_EDGE_TYPES = %i[
       references_constant
       inherits_from
@@ -693,7 +695,7 @@ module ArchSpec
     # or not; only a pattern with glob characters needs the directory walk.
     def each_matching_file(pattern)
       glob = File.absolute_path(pattern, root)
-      if pattern.match?(/[*?\[{\\]/)
+      if pattern.match?(GLOB_CHARACTERS)
         Dir.glob(glob).sort.each do |path|
           expanded = File.expand_path(path)
           yield expanded if files.key?(expanded)
