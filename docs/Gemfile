@@ -2,5 +2,8 @@
 
 source 'https://rubygems.org'
 
+# Liquid 4 requires bigdecimal without declaring it, and Ruby 3.4 moved it out
+# of the default gems. google-protobuf used to pull it in until 4.37.0.
+gem 'bigdecimal'
 gem 'jekyll-vitepress-theme', '~> 1.15'
 gem 'webrick'
