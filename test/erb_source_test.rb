@@ -368,9 +368,10 @@ class ErbSourceTest < ArchSpecTest
 
     refute requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.1'))
     assert requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.2'))
-    refute requirement.call('prism').satisfied_by?(Gem::Version.new('1.9.0'))
-    assert requirement.call('prism').satisfied_by?(Gem::Version.new('2.0.0'))
+    assert requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.3'))
+    refute requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.4'))
+    refute requirement.call('prism').satisfied_by?(Gem::Version.new('2.0.0'))
     assert requirement.call('prism').satisfied_by?(Gem::Version.new('2.1.0'))
-    refute requirement.call('prism').satisfied_by?(Gem::Version.new('3.0.0'))
+    refute requirement.call('prism').satisfied_by?(Gem::Version.new('2.2.0'))
   end
 end
