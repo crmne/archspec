@@ -472,6 +472,35 @@ class AnalyzerTest < ArchSpecTest
     end
   end
 
+  def test_mixin_fallbacks_skip_mixins_already_recorded
+    with_project do |root|
+      write "#{root}/lib/worker.rb", <<~RUBY
+        module Poller
+        end
+
+        class Worker
+          include Poller
+        end
+
+        Worker.prepend(Poller)
+        Worker.prepend(Poller)
+      RUBY
+
+      definition = ArchSpec.define do
+        component :workers, in: 'lib/**/*.rb'
+      end
+
+      graph = ArchSpec::Analyzer.analyze(definition, root: root)
+
+      mixins = graph.edges.filter_map do |edge|
+        next unless %i[includes prepends extends].include?(edge.type)
+
+        [edge.type, edge.from_constant, edge.to, edge.location.line]
+      end
+      assert_equal [[:includes, 'Worker', 'Poller', 5], [:prepends, 'Worker', 'Poller', 8]], mixins.sort
+    end
+  end
+
   def test_dynamic_superclasses_and_constant_paths_do_not_crash
     with_project do |root|
       {
