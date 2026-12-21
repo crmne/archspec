@@ -47,41 +47,59 @@ module ArchSpec
 
     private
 
-    def source_files(definition, root, extensions)
-      ignored = ignored_files(definition, root)
+    # Looser than Dir.glob on purpose: every path a glob returns also matches
+    # its pattern under these flags, so a pattern that matches none of the
+    # candidates cannot remove one, and its glob is skipped.
+    CANDIDATE_MATCH = File::FNM_PATHNAME | File::FNM_DOTMATCH | File::FNM_EXTGLOB | File::FNM_CASEFOLD
 
-      definition.analysis_patterns.flat_map do |pattern|
+    def source_files(definition, root, extensions)
+      candidates = definition.analysis_patterns.flat_map do |pattern|
         Dir.glob(File.absolute_path(pattern, root))
       end.select do |path|
         File.file?(path) && path.end_with?(*extensions)
       end.map do |path|
         File.expand_path(path)
-      end.uniq.reject do |path|
-        ignored.include?(path)
-      end.sort
+      end.uniq
+
+      ignored = ignored_files(definition, root, candidates)
+      candidates.reject { |path| ignored.include?(path) }.sort
     end
 
-    def ignored_files(definition, root)
-      glob_files(definition.ignore_patterns, root) - claimed_files(definition, root)
+    # Only the candidates' membership is read, so a set that differs from the
+    # full ignored set outside the candidates gives the same answer. That lets
+    # a default ignore such as .git/**/* go unwalked when no candidate is
+    # inside it.
+    def ignored_files(definition, root, candidates)
+      glob_files(definition.ignore_patterns, root, candidates) - claimed_files(definition, root, candidates)
     end
 
     # Files a component pattern explicitly claims inside a default-ignored
     # directory, minus its +except:+ matches and anything the user ignored.
-    def claimed_files(definition, root)
+    def claimed_files(definition, root, candidates)
       claimed = definition.component_specs.values.flat_map do |spec|
         patterns = spec.file_patterns.select { |pattern| definition.claims_default_ignored?(pattern) }
         next [] if patterns.empty?
 
-        (glob_files(patterns, root) - glob_files(spec.exclude_patterns, root)).to_a
+        (glob_files(patterns, root, candidates) - glob_files(spec.exclude_patterns, root, candidates)).to_a
       end.to_set
 
-      claimed.empty? ? claimed : claimed - glob_files(definition.user_ignore_patterns, root)
+      claimed.empty? ? claimed : claimed - glob_files(definition.user_ignore_patterns, root, candidates)
     end
 
-    def glob_files(patterns, root)
-      patterns.flat_map do |pattern|
-        Dir.glob(File.absolute_path(pattern, root))
+    def glob_files(patterns, root, candidates)
+      patterns.map { |pattern| File.absolute_path(pattern, root) }.select do |pattern|
+        could_match_a_candidate?(pattern, candidates)
+      end.flat_map do |pattern|
+        Dir.glob(pattern)
       end.select { |path| File.file?(path) }.map { |path| File.expand_path(path) }.to_set
+    end
+
+    # A non-ASCII pattern is always globbed: a file system may match it under a
+    # Unicode normalization that File.fnmatch? does not apply.
+    def could_match_a_candidate?(pattern, candidates)
+      return true unless pattern.ascii_only?
+
+      candidates.any? { |path| File.fnmatch?(pattern, path, CANDIDATE_MATCH) }
     end
 
     module SuppressionParser
