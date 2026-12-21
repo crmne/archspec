@@ -95,12 +95,14 @@ module ArchSpec
     # matches (negated ranges, braces, normalization of what they expand to).
     # A pattern is always globbed when ".." could lead out of that directory,
     # or when it is not ASCII, since a file system may match it under a case or
-    # Unicode folding the comparison below does not apply.
+    # Unicode folding the comparison below does not apply. A candidate whose
+    # path is not validly encoded, which Dir.glob can return, cannot be
+    # compared and counts as under every directory.
     def could_match_a_candidate?(pattern, candidates)
       return true if !pattern.ascii_only? || pattern.include?('..')
 
       directory = pattern[/\A[^*?\[{\\]*/].sub(%r{[^/]*\z}, '').downcase
-      candidates.any? { |path| path.downcase.start_with?(directory) }
+      candidates.any? { |path| !path.valid_encoding? || path.downcase.start_with?(directory) }
     end
 
     module SuppressionParser

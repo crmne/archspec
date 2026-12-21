@@ -102,7 +102,32 @@ class IgnoreGlobbingTest < ArchSpecTest
         end
 
         assert_same_files definition, root, "ignore #{ignore.inspect}"
+        assert_includes globbed_patterns { source_files(definition, root) }, File.absolute_path(ignore, root),
+          "ignore #{ignore.inspect} is globbed"
       end
+    end
+  end
+
+  def test_a_candidate_path_that_is_not_valid_utf8_counts_as_under_every_directory
+    path = "/project/app/models/legacy\xE9.rb".dup.force_encoding(Encoding::UTF_8)
+
+    assert ArchSpec::Analyzer.send(:could_match_a_candidate?, '/project/vendor/**/*', [path])
+  end
+
+  def test_a_candidate_whose_name_is_not_valid_utf8_is_selected_as_before
+    with_tree do |root|
+      begin
+        File.write(File.join(root, 'app', 'models', "legacy\xE9.rb".b), "# legacy\n")
+      rescue Errno::EILSEQ
+        skip 'this file system refuses a file name that is not valid UTF-8'
+      end
+      definition = ArchSpec.define do
+        source 'app/**/*.rb'
+        ignore 'vendor/**/*'
+        ignore 'app/models/legacy*'
+      end
+
+      assert_same_files definition, root, 'a non-UTF-8 file name'
     end
   end
 
