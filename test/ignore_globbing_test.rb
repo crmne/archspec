@@ -14,13 +14,17 @@ class IgnoreGlobbingTest < ArchSpecTest
   IGNORES = [
     'app/models/legacy/**/*.rb', 'vendor/**/*', 'vendor/engines/legacy/**/*', 'tmp/**/*', '**/*_spec.rb',
     'lib/tasks/*.rake', '{tmp,node_modules}/**/*', 'app/.hidden/**/*', 'App/Models/**/*', 'lib/*.rb',
-    'vendor/linked/**/*', './app/views/**/*'
+    'vendor/linked/**/*', './app/views/**/*', 'app/models/[!A-Z]*.rb', 'app/models/[a-z]*.rb',
+    '{.,unused}/app/**/*.rb', 'app/{.,none}/models/*.rb', 'app/{models/,none}/*.rb', 'tmp/{..,none}/lib/*.rb',
+    'node_modules/../lib/*.rb', '[a]pp/models/*.rb', 'app\\/models/*.rb', 'vendor/{engines,bundle}/**/*_spec.rb'
   ].freeze
 
   COMPONENTS = [
     ['vendor/engines/**/*.rb', nil], ['vendor/engines/*/app/**/*.rb', 'vendor/engines/*/spec/**/*.rb'],
     ['app/models/**/*.rb', 'app/models/legacy/**/*.rb'], ['**/*.rb', nil], ['tmp/cache/**/*.rb', nil],
-    ['vendor/linked/**/*.rb', nil], ['{app,lib}/**/*.rb', '**/*_spec.rb'], ['.git/hooks/*.rb', nil]
+    ['vendor/linked/**/*.rb', nil], ['{app,lib}/**/*.rb', '**/*_spec.rb'], ['.git/hooks/*.rb', nil],
+    ['vendor/engines/*/app/**/[!A-Z]*.rb', nil], ['vendor/{.,none}/engines/**/*.rb', 'vendor/engines/{..,x}/engines/*/spec/*.rb'],
+    ['vendor/engines/{billing/,none}/app/**/*.rb', nil]
   ].freeze
 
   def test_source_files_match_globbing_every_ignore_for_fixed_definitions
@@ -87,16 +91,18 @@ class IgnoreGlobbingTest < ArchSpecTest
     end
   end
 
-  def test_a_non_ascii_ignore_is_always_globbed
+  def test_source_files_match_globbing_every_ignore_for_non_ascii_ignores
     with_tree do |root|
-      definition = ArchSpec.define do
-        source 'app/**/*.rb'
-        ignore 'app/modèles/**/*'
+      # Decomposed, upper-case and literal spellings of app/modèles: a file
+      # system may match the first two against the stored name.
+      ["app/mode\u0300les/**/*", "app/MOD\u00c8LES/**/*", "app/mod\u00e8les/*.rb"].each do |ignore|
+        definition = ArchSpec.define do
+          source 'app/**/*.rb'
+          ignore ignore
+        end
+
+        assert_same_files definition, root, "ignore #{ignore.inspect}"
       end
-
-      globbed = globbed_patterns { source_files(definition, root) }
-
-      assert_includes globbed, "#{root}/app/modèles/**/*"
     end
   end
 

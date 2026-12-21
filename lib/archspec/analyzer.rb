@@ -47,11 +47,6 @@ module ArchSpec
 
     private
 
-    # Looser than Dir.glob on purpose: every path a glob returns also matches
-    # its pattern under these flags, so a pattern that matches none of the
-    # candidates cannot remove one, and its glob is skipped.
-    CANDIDATE_MATCH = File::FNM_PATHNAME | File::FNM_DOTMATCH | File::FNM_EXTGLOB | File::FNM_CASEFOLD
-
     def source_files(definition, root, extensions)
       candidates = definition.analysis_patterns.flat_map do |pattern|
         Dir.glob(File.absolute_path(pattern, root))
@@ -94,12 +89,18 @@ module ArchSpec
       end.select { |path| File.file?(path) }.map { |path| File.expand_path(path) }.to_set
     end
 
-    # A non-ASCII pattern is always globbed: a file system may match it under a
-    # Unicode normalization that File.fnmatch? does not apply.
+    # Every path a glob returns sits under the pattern's literal leading
+    # directory, so a pattern whose directory holds no candidate cannot remove
+    # one. Matching that directory never depends on how the wildcard part
+    # matches (negated ranges, braces, normalization of what they expand to).
+    # A pattern is always globbed when ".." could lead out of that directory,
+    # or when it is not ASCII, since a file system may match it under a case or
+    # Unicode folding the comparison below does not apply.
     def could_match_a_candidate?(pattern, candidates)
-      return true unless pattern.ascii_only?
+      return true if !pattern.ascii_only? || pattern.include?('..')
 
-      candidates.any? { |path| File.fnmatch?(pattern, path, CANDIDATE_MATCH) }
+      directory = pattern[/\A[^*?\[{\\]*/].sub(%r{[^/]*\z}, '').downcase
+      candidates.any? { |path| path.downcase.start_with?(directory) }
     end
 
     module SuppressionParser
