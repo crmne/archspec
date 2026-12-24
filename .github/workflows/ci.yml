@@ -166,7 +166,7 @@ jobs:
     uses: ./.github/workflows/release.yml
     permissions:
       contents: write
-    secrets: inherit
+      id-token: write
 
   # The release job tags with GITHUB_TOKEN, which starts no other workflow,
   # so publish the new stable docs from here.

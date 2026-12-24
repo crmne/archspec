@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write # proves to RubyGems that this is the release workflow
 
 concurrency:
   group: release-${{ github.ref }}
@@ -24,9 +25,6 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       released: ${{ steps.check_version.outputs.version_changed }}
-    env:
-      BUNDLE_PATH: vendor/bundle
-      BUNDLE_DISABLE_SHARED_GEMS: "true"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -36,7 +34,6 @@ jobs:
         uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
-          bundler-cache: true
 
       - name: Read gem version
         id: version
@@ -124,26 +121,17 @@ jobs:
         if: steps.check_version.outputs.version_changed == 'true'
         run: gem build archspec.gemspec
 
+      - name: Get a short-lived RubyGems token
+        if: steps.check_version.outputs.version_changed == 'true'
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+
       - name: Publish to RubyGems
         if: steps.check_version.outputs.version_changed == 'true'
         env:
-          GEM_HOST_API_KEY: "${{ secrets.RUBYGEMS_AUTH_TOKEN }}"
           GEM_VERSION: "${{ steps.version.outputs.version }}"
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${GEM_HOST_API_KEY}" ]; then
-            echo "RUBYGEMS_AUTH_TOKEN is not configured."
-            exit 1
-          fi
-
-          mkdir -p "$HOME/.gem"
-          cat > "$HOME/.gem/credentials" <<EOF
-          ---
-          :rubygems_api_key: ${GEM_HOST_API_KEY}
-          EOF
-          chmod 0600 "$HOME/.gem/credentials"
-
           output=$(gem push "archspec-${GEM_VERSION}.gem" 2>&1) || {
             echo "$output"
             if echo "$output" | grep -q "Repushing of gem versions is not allowed"; then
