@@ -3,7 +3,7 @@ title: Components
 seo:
   title: Component structure rules
 nav_order: 8
-description: Use ArchSpec component rules to require selected directories to stay empty, or every file to belong to exactly one component, and report files that violate an intentional project boundary.
+description: Use ArchSpec component rules to keep selected directories empty, or to require every file to belong to exactly one component in a list.
 ---
 
 # Components
