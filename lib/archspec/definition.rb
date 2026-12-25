@@ -24,6 +24,10 @@ module ArchSpec
     attr_accessor :name, :root_path, :todo_path, :facts_path, :base_dir
     attr_reader :source_patterns, :ignore_patterns, :user_ignore_patterns, :component_specs, :rules
 
+    # Project macros that define methods, mapped to the arguments that name
+    # them: +:all_arguments+ or +:first_argument+.
+    attr_reader :method_macros
+
     def initialize(name = nil)
       @name = name
       @root_path = '.'
@@ -35,6 +39,7 @@ module ArchSpec
       @user_ignore_patterns = []
       @component_specs = {}
       @rules = []
+      @method_macros = {}
       @producers = {}
       @auto_producers = []
     end
@@ -84,6 +89,17 @@ module ArchSpec
 
     def add_rule(rule)
       rules << rule
+    end
+
+    def add_method_macro(name, from: :all_arguments)
+      raise Error, "defines_methods needs a symbol or string, got #{name.inspect}" unless name.is_a?(Symbol) || name.is_a?(String)
+
+      name = name.to_sym
+      unless %i[all_arguments first_argument].include?(from)
+        raise Error, "defines_methods #{name} from: must be :all_arguments or :first_argument"
+      end
+
+      method_macros[name] = from
     end
 
     # The directory file patterns resolve against: root_path expanded from the

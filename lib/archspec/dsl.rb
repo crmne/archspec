@@ -70,6 +70,19 @@ module ArchSpec
         self.todo_path = path.to_s
       end
 
+      # Declares a project macro that defines one method per literal name
+      # argument, like +attr_reader+. With <tt>from: :first_argument</tt>,
+      # only a literal first argument names a method.
+      #
+      #   defines_methods :memoize
+      #   # memoize :total, :count defines total and count
+      #
+      #   defines_methods :command, from: :first_argument
+      #   # command :borrow, { book_id: Integer }, Loan defines borrow
+      def defines_methods(name, from: :all_arguments)
+        add_method_macro(name, from: from)
+      end
+
       # Loads the facts that <tt>archspec reflect</tt> captured from this
       # directory. Checks only read these files; they never boot the app.
       def facts(path = 'archspec_facts')
