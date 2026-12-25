@@ -161,6 +161,16 @@ no_cycles
 
 See [Cycle Rules]({% link _rules/cycles.md %}).
 
+## Partition
+
+```ruby
+partition :billing, :catalog, :shared
+```
+
+`partition` checks that every analyzed file belongs to exactly one of the listed components.
+
+See [Component Rules]({% link _rules/components.md %}).
+
 ## Reasons
 
 Every rule-creating call accepts `because:`:
