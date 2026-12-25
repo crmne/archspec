@@ -128,6 +128,7 @@ module ArchSpec
       # Returns an ArchSpec::DSL::ComponentProxy for attaching rules. The
       # component is also available by name later in the file.
       def component(name, in: nil, except: nil, namespace: nil, constants: nil, descendants_of: nil)
+        declared_at = caller_locations.find { |frame| !frame.path.start_with?("#{__dir__}/") }
         add_component(
           ComponentSpec.new(
             name,
@@ -135,7 +136,8 @@ module ArchSpec
             except: except,
             namespace: namespace,
             constants: constants,
-            descendants_of: descendants_of
+            descendants_of: descendants_of,
+            location: declared_at
           )
         )
         ComponentProxy.new(self, name)
@@ -169,6 +171,18 @@ module ArchSpec
       def no_cycles(among: nil, because: nil)
         DSL.assert_known_components!(self, among, for_rule: 'no_cycles') if among
         add_rule(Rules.with_reason(Rules::NoCyclesRule.new(among: among), because))
+      end
+
+      # Fails the check when an exact path in a component's +in:+ matches no
+      # analyzed file, for example after a rename. Glob patterns are never
+      # reported.
+      #
+      #   no_unmatched_paths
+      #   no_unmatched_paths because: "a renamed file must update Archspec.rb"
+      #
+      # Rule id: +components.unmatched_path+.
+      def no_unmatched_paths(because: nil)
+        rule(Rules::UnmatchedPathsRule.new(self), because: because)
       end
 
       # Adds a custom rule object. A rule responds to +id+ and

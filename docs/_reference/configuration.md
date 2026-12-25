@@ -161,6 +161,16 @@ no_cycles
 
 See [Cycle Rules]({% link _rules/cycles.md %}).
 
+## Unmatched Paths
+
+```ruby
+no_unmatched_paths
+```
+
+`no_unmatched_paths` fails the check when an exact path in a component's `in:` matches no analyzed file. Glob patterns are never reported.
+
+See [Component Rules]({% link _rules/components.md %}#unmatched-paths).
+
 ## Reasons
 
 Every rule-creating call accepts `because:`:

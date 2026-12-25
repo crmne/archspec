@@ -267,6 +267,42 @@ class CLITest < ArchSpecTest
     end
   end
 
+  def test_check_reports_unmatched_paths_read_from_another_file_at_the_component_line
+    with_project do |root|
+      write "#{root}/core_files.txt", "app/models/user.rb\napp/models/gone.rb\n"
+      write "#{root}/Archspec.rb", <<~RUBY
+        component :core, in: File.readlines(File.join(__dir__, "core_files.txt"), chomp: true)
+        no_unmatched_paths
+      RUBY
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      output = StringIO.new
+      status = Dir.chdir(root) { ArchSpec::CLI.run(['check'], output: output, error: StringIO.new) }
+
+      assert_equal 1, status
+      assert_equal 1, output.string.scan('[components.unmatched_path]').size
+      assert_match(/app\/models\/gone\.rb in core matches no analyzed file/, output.string)
+      assert_match(/^Archspec\.rb:1:1$/, output.string)
+    end
+  end
+
+  def test_check_reports_unmatched_preset_paths_at_the_architecture_line
+    with_project do |root|
+      write "#{root}/Archspec.rb", <<~RUBY
+        no_unmatched_paths
+        architecture :layered, layers: { interface: "app/controllers/gone.rb", domain: "app/models/**/*.rb" }
+      RUBY
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      output = StringIO.new
+      status = Dir.chdir(root) { ArchSpec::CLI.run(['check'], output: output, error: StringIO.new) }
+
+      assert_equal 1, status
+      assert_match(/app\/controllers\/gone\.rb in interface matches no analyzed file/, output.string)
+      assert_match(/^Archspec\.rb:2:1$/, output.string)
+    end
+  end
+
   def test_check_scopes_output_to_given_paths
     with_project do |root|
       write "#{root}/Archspec.rb", <<~RUBY

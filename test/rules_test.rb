@@ -30,6 +30,142 @@ class RulesTest < ArchSpecTest
     end
   end
 
+  def test_unmatched_paths_are_not_reported_without_the_rule
+    with_project do |root|
+      definition = ArchSpec.define do
+        component :core, in: 'app/models/gone.rb'
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_unmatched_path_rule_reports_an_exact_path_that_matches_no_file
+    with_project do |root|
+      definition = ArchSpec.define do
+        component :core, in: 'app/models/gone.rb'
+        no_unmatched_paths
+      end
+
+      diagnostics = diagnostics_for(definition, root)
+
+      assert_equal 1, diagnostics.size
+      assert_equal 'components.unmatched_path', diagnostics.first.rule
+      assert_equal 'app/models/gone.rb in core matches no analyzed file', diagnostics.first.message
+      assert_equal 'app/models/gone.rb', diagnostics.first.evidence
+    end
+  end
+
+  def test_unmatched_path_points_at_the_line_that_declares_the_path
+    with_project do |root|
+      component_line = nil
+      definition = ArchSpec.define do
+        component :core, in: 'app/models/gone.rb'; component_line = __LINE__
+        no_unmatched_paths
+      end
+
+      location = diagnostics_for(definition, root).first.location
+
+      assert_equal File.expand_path(__FILE__), File.expand_path(location.path)
+      assert_equal component_line, location.line
+      assert_equal 1, location.column
+    end
+  end
+
+  def test_unmatched_path_in_a_component_declared_twice_points_at_the_line_that_first_declared_it
+    with_project do |root|
+      first_line = second_line = nil
+      definition = ArchSpec.define do
+        component :core, in: 'app/models/first_gone.rb'; first_line = __LINE__
+        component :core, in: %w[app/models/first_gone.rb app/models/second_gone.rb]; second_line = __LINE__
+        no_unmatched_paths
+      end
+
+      lines = diagnostics_for(definition, root).to_h { |diagnostic| [diagnostic.evidence, diagnostic.location.line] }
+
+      assert_equal({ 'app/models/first_gone.rb' => first_line, 'app/models/second_gone.rb' => second_line }, lines)
+    end
+  end
+
+  def test_unmatched_path_shared_by_two_components_is_reported_for_each
+    with_project do |root|
+      definition = ArchSpec.define do
+        component :billing, in: 'app/models/gone.rb'; component :catalog, in: 'app/models/gone.rb'
+        no_unmatched_paths
+      end
+
+      messages = diagnostics_for(definition, root).map(&:message)
+
+      assert_equal ['app/models/gone.rb in billing matches no analyzed file', 'app/models/gone.rb in catalog matches no analyzed file'], messages.sort
+    end
+  end
+
+  def test_unmatched_path_reports_a_file_that_archspec_does_not_analyze
+    with_project do |root|
+      write "#{root}/app/models/settings.yml", "key: value\n"
+      definition = ArchSpec.define do
+        component :core, in: 'app/models/settings.yml'
+        no_unmatched_paths
+      end
+
+      assert_equal ['app/models/settings.yml'], diagnostics_for(definition, root).map(&:evidence)
+    end
+  end
+
+  def test_unmatched_path_rule_skips_blank_entries
+    with_project do |root|
+      definition = ArchSpec.define do
+        component :core, in: ['', '  ']
+        no_unmatched_paths
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_unmatched_path_rule_never_reports_a_glob
+    with_project do |root|
+      definition = ArchSpec.define do
+        component :services, in: 'app/services/**/*.rb'
+        no_unmatched_paths
+      end
+
+      assert_empty diagnostics_for(definition, root)
+    end
+  end
+
+  def test_unmatched_path_rule_reports_only_the_paths_that_match_no_file
+    with_project do |root|
+      write "#{root}/app/models/user.rb", "class User; end\n"
+
+      definition = ArchSpec.define do
+        component :core, in: %w[app/models/user.rb app/models/gone.rb]
+        no_unmatched_paths
+      end
+
+      assert_equal ['app/models/gone.rb'], diagnostics_for(definition, root).map(&:evidence)
+    end
+  end
+
+  def test_unmatched_path_rule_carries_a_reason_without_changing_its_fingerprint
+    with_project do |root|
+      plain = ArchSpec.define do
+        component :core, in: 'app/models/gone.rb'
+        no_unmatched_paths
+      end
+      explained = ArchSpec.define do
+        component :core, in: 'app/models/gone.rb'
+        no_unmatched_paths because: 'a renamed file must update Archspec.rb'
+      end
+
+      plain_diagnostic = diagnostics_for(plain, root).first
+      explained_diagnostic = diagnostics_for(explained, root).first
+
+      assert_equal 'a renamed file must update Archspec.rb', explained_diagnostic.reason
+      assert_equal plain_diagnostic.fingerprint(root: root), explained_diagnostic.fingerprint(root: root)
+    end
+  end
+
   def test_rules_carry_a_reason_without_changing_their_fingerprint
     with_project do |root|
       write "#{root}/app/models/user.rb", "class User; UsersController; end\n"
