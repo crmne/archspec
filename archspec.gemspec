@@ -35,10 +35,10 @@ Gem::Specification.new do |spec|
   # two move together until Sources::Erb loads through Herb::PrismNodes
   # (marcoroth/herb#3023), which reads any Prism.
   spec.add_dependency 'herb', '>= 0.11.2', '< 0.11.4'
-  spec.add_dependency 'prism', '~> 2.1.0'
+  spec.add_dependency 'prism', '~> 2.3.0'
   spec.add_dependency 'rubydex', '~> 0.4.0'
 
-  spec.add_development_dependency 'minitest', '>= 5.20', '< 6'
+  spec.add_development_dependency 'minitest', '>= 5.20', '< 7'
   spec.add_development_dependency 'activesupport', '>= 7.2', '< 9'
   spec.add_development_dependency 'activerecord', '>= 7.2', '< 9'
   spec.add_development_dependency 'rake', '>= 13.0'
