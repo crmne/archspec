@@ -207,7 +207,7 @@ module ArchSpec
       definition = Definition.new
       definition.base_dir = File.dirname(absolute_config)
       definition.extend(DSL::Context)
-      definition.instance_eval(File.read(absolute_config), absolute_config)
+      definition.instance_eval(File.read(absolute_config, encoding: Encoding::UTF_8), absolute_config)
 
       if definition.component_specs.empty? && definition.rules.empty?
         raise Error, "#{config_path} declared no components or rules; the file's top level is already " \
