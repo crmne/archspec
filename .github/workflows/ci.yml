@@ -92,7 +92,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
 
       - name: Run Fizzy torture test
@@ -117,7 +117,7 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
 
       - name: Run Discourse and Mastodon torture tests
@@ -141,13 +141,13 @@ jobs:
       - name: Set up Ruby for API docs (root Gemfile)
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
 
       - name: Set up Ruby for Jekyll build (docs Gemfile)
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0"
+          ruby-version: "4.1"
           bundler-cache: true
           working-directory: docs
 
