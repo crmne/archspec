@@ -1072,4 +1072,47 @@ class AnalyzerTest < ArchSpecTest
       assert_equal [:models], graph.component_names_for_path("#{root}/app/models/user.rb").to_a
     end
   end
+
+  def test_keeps_method_owners_apart_when_two_files_define_methods_at_the_same_position
+    with_project do |root|
+      write "#{root}/app/models/order.rb", <<~RUBY
+        class Order
+          Row = Struct.new(:amount) do
+            def total; end
+          end
+        end
+      RUBY
+      write "#{root}/app/models/order_extension.rb", <<~RUBY
+        class Order
+          class Tax
+            def round; end
+          end
+          class Row; end
+        end
+      RUBY
+
+      definition = ArchSpec.define { source 'app/**/*.rb' }
+      graph = ArchSpec::Analyzer.analyze(definition, root: root)
+      methods = lambda do |name, file|
+        graph.constants_named(name).find { |constant| constant.path.end_with?("/#{file}") }.instance_methods.to_a
+      end
+
+      assert_equal %i[total], methods.call('Order::Row', 'order.rb')
+      assert_equal %i[round], methods.call('Order::Tax', 'order_extension.rb')
+      assert_empty methods.call('Order::Row', 'order_extension.rb')
+    end
+  end
+
+  def test_records_a_superclass_for_each_file_that_reopens_a_class
+    with_project do |root|
+      write "#{root}/app/models/invoice.rb", "class Invoice < Record; end\n"
+      write "#{root}/app/models/invoice_extension.rb", "class Invoice < Record; end\n"
+
+      definition = ArchSpec.define { source 'app/**/*.rb' }
+      graph = ArchSpec::Analyzer.analyze(definition, root: root)
+      paths = graph.edges.select { |edge| edge.type == :inherits_from }.map { |edge| File.basename(edge.from_path) }
+
+      assert_equal %w[invoice.rb invoice_extension.rb], paths.sort
+    end
+  end
 end
