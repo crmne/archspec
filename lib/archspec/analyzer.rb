@@ -233,15 +233,15 @@ module ArchSpec
         @call_sites = []
         @generated_methods = []
         @declaration_fallbacks = []
-        @method_fallbacks = []
+        @method_fallbacks_by_path = Hash.new { |hash, key| hash[key] = [] }
         @mixin_fallbacks = []
         @extra_edges = []
         @namespace_flags = Hash.new { |hash, key| hash[key] = [] }
         @declaration_kinds = {}
-        @declaration_names = []
+        @declaration_names_by_path = Hash.new { |hash, key| hash[key] = [] }
         @superclass_overrides = {}
         @superclass_fallbacks = {}
-        @method_owner_overrides = []
+        @method_owner_overrides_by_path = Hash.new { |hash, key| hash[key] = [] }
         @concerns = ConcernSemantics.new
       end
 
@@ -250,6 +250,9 @@ module ArchSpec
       end
 
       def apply(graph, call_resolutions: {})
+        inheriting = graph.edges.filter_map do |edge|
+          [edge.from_path, edge.from_constant] if edge.type == :inherits_from
+        end.to_set
         @declaration_fallbacks.each do |fallback|
           constant = graph.constants_named(fallback.name).find { |candidate| candidate.path == fallback.path }
           unless constant
@@ -262,7 +265,7 @@ module ArchSpec
             )
             constant.superclass = fallback.superclass if constant.class?
           end
-          add_fallback_ancestry(graph, fallback)
+          add_fallback_ancestry(graph, fallback, inheriting)
         end
         apply_method_fallbacks(graph)
         apply_mixin_fallbacks(graph)
@@ -312,9 +315,8 @@ module ArchSpec
         normalized = normalize(name)
         return normalized unless path
 
-        candidates = @declaration_names.select do |candidate|
-          candidate.path == path &&
-            (normalized == candidate.raw || normalized.start_with?("#{candidate.raw}::"))
+        candidates = @declaration_names_by_path[path].select do |candidate|
+          normalized == candidate.raw || normalized.start_with?("#{candidate.raw}::")
         end
         candidates.select! { |candidate| contains?(candidate.location, location) } if location
         mapping = candidates.max_by { |candidate| candidate.raw.length }
@@ -335,8 +337,8 @@ module ArchSpec
       end
 
       def method_owner_override(path, location)
-        override = @method_owner_overrides.reverse_each.find do |candidate|
-          candidate.path == path && contains?(candidate.location, location)
+        override = @method_owner_overrides_by_path[path].reverse_each.find do |candidate|
+          contains?(candidate.location, location)
         end
         override&.owner
       end
@@ -554,7 +556,7 @@ module ArchSpec
         owner = forced_method_owner || current_constant
         if owner && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           scope = (node.receiver || default_scope == :class) ? :class : :instance
-          @method_fallbacks << MethodFallback.new(
+          @method_fallbacks_by_path[path] << MethodFallback.new(
             path,
             owner,
             node.name,
@@ -568,7 +570,7 @@ module ArchSpec
         if forced_method_owner && (node.receiver.nil? || node.receiver.is_a?(Prism::SelfNode))
           scope = (node.receiver || default_scope == :class) ? :class : :instance
           owner = Owner.new(forced_method_owner, scope)
-          @method_owner_overrides << MethodOwner.new(
+          @method_owner_overrides_by_path[path] << MethodOwner.new(
             path,
             SourceLocation.from_prism(path, node.location),
             owner
@@ -681,7 +683,7 @@ module ArchSpec
         raw = normalize(declared_as)
         return unless raw.include?('::') && raw != normalize(name)
 
-        @declaration_names << DeclarationName.new(path, raw, normalize(name), location)
+        @declaration_names_by_path[path] << DeclarationName.new(path, raw, normalize(name), location)
       end
 
       def namespace_only_body?(body)
@@ -807,7 +809,7 @@ module ArchSpec
       end
 
       def apply_method_fallbacks(graph)
-        @method_fallbacks.each do |fallback|
+        @method_fallbacks_by_path.values.flatten(1).each do |fallback|
           constant = graph.constants_named(fallback.owner).find { |candidate| candidate.path == fallback.path }
           next unless constant
           next if constant.method_definitions.any? do |definition|
@@ -825,11 +827,9 @@ module ArchSpec
         end
       end
 
-      def add_fallback_ancestry(graph, fallback)
+      def add_fallback_ancestry(graph, fallback, inheriting)
         return unless fallback.kind == :class && fallback.superclass && !fallback.dynamic_superclass
-        return if graph.edges.any? do |edge|
-          edge.type == :inherits_from && edge.from_path == fallback.path && edge.from_constant == fallback.name
-        end
+        return unless inheriting.add?([fallback.path, fallback.name])
 
         graph.add_edge(
           type: :inherits_from,
@@ -882,8 +882,8 @@ module ArchSpec
 
       def set_fallback_visibility(path, owner, names, scope, visibility)
         method_names = names.map { |name| name.unescaped.to_sym }
-        @method_fallbacks.map! do |fallback|
-          if fallback.path == path && fallback.owner == owner && fallback.scope == scope &&
+        @method_fallbacks_by_path[path].map! do |fallback|
+          if fallback.owner == owner && fallback.scope == scope &&
              method_names.include?(fallback.name)
             fallback.with(visibility: visibility)
           else
