@@ -18,15 +18,21 @@ concurrency:
 
 jobs:
   test:
-    name: Test Ruby ${{ matrix.ruby-version }}
+    name: Test Ruby ${{ matrix.ruby-version }}${{ matrix.prism && format(' with Prism {0}', matrix.prism) || '' }}
     runs-on: ubuntu-latest
     env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/${{ matrix.gemfile }}
       BUNDLE_PATH: vendor/bundle
       BUNDLE_DISABLE_SHARED_GEMS: "true"
     strategy:
       fail-fast: false
       matrix:
-        ruby-version: ["3.2", "3.3", "3.4", "4.0"]
+        ruby-version: ["3.3", "3.4", "4.0"]
+        gemfile: ["Gemfile"]
+        include:
+          - ruby-version: "3.3"
+            gemfile: gemfiles/prism_1.9.gemfile
+            prism: "1.9"
     steps:
       - uses: actions/checkout@v7
 

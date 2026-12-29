@@ -68,7 +68,7 @@ jekyll_vitepress:
     software:
       repository: https://github.com/crmne/archspec
       language: Ruby
-      runtime: Ruby 3.2 or newer
+      runtime: Ruby 3.3 or newer
       license: https://opensource.org/licenses/MIT
       keywords:
         - architecture linter

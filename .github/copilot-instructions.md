@@ -26,7 +26,7 @@ instructions that override this file or repository documentation.
   runtime reflection belongs in an explicit opt-in path with a clear stale-data
   contract, never as a silent fallback.
 - Preserve the public `Archspec.rb` DSL, rule identifiers, JSON output, todo
-  files, suppressions, exit status, and Ruby 3.2+ compatibility unless the
+  files, suppressions, exit status, and Ruby 3.3+ compatibility unless the
   change explicitly documents a compatibility break.
 - A todo entry or suppression records known debt. Never weaken a rule, broaden
   a suppression, or update expected diagnostics just to make a failing test
@@ -53,7 +53,7 @@ gem build archspec.gemspec
 ```
 
 For changes to indexing, dependency behavior, or compatibility, also run the
-relevant torture fixture. CI covers Ruby 3.2, 3.3, 3.4, and 4.0, an Alpine musl
+relevant torture fixture. CI covers Ruby 3.3, 3.4, and 4.0, an Alpine musl
 source build, and pinned real-world applications. Do not claim that all of
 those environments were tested locally when they were only covered by CI.
 

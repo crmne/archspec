@@ -505,6 +505,7 @@ class AnalyzerTest < ArchSpecTest
         class AlsoBroken::
         end
       RUBY
+      write "#{root}/app/models/unnamed.rb", "module Unnamed::; end\n"
 
       definition = ArchSpec.define do
         component :models, in: 'app/models/**/*.rb'

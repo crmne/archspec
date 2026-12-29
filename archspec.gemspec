@@ -15,7 +15,7 @@ Gem::Specification.new do |spec|
   spec.homepage = 'https://archspecrb.dev'
   spec.license = 'MIT'
 
-  spec.required_ruby_version = '>= 3.2'
+  spec.required_ruby_version = '>= 3.3'
 
   spec.metadata['homepage_uri'] = spec.homepage
   spec.metadata['source_code_uri'] = 'https://github.com/crmne/archspec'
@@ -29,13 +29,8 @@ Gem::Specification.new do |spec|
   spec.executables = ['archspec']
   spec.require_paths = ['lib']
 
-  # Herb serializes ERB programs with the Prism it bundles, and Prism.load reads
-  # only its own exact release's output: Herb 0.11.0 and 0.11.1 write 1.9.0's,
-  # 0.11.2 and 0.11.3 write 2.1.0's, and Herb's main already bundles 2.3.0. The
-  # two move together until Sources::Erb loads through Herb::PrismNodes
-  # (marcoroth/herb#3023), which reads any Prism.
-  spec.add_dependency 'herb', '>= 0.11.2', '< 0.11.4'
-  spec.add_dependency 'prism', '~> 2.1.0'
+  spec.add_dependency 'herb', '>= 0.12.0'
+  spec.add_dependency 'prism', '>= 1.9'
   spec.add_dependency 'rubydex', '~> 0.4.0'
 
   spec.add_development_dependency 'minitest', '>= 5.20', '< 6'

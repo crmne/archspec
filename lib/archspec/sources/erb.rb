@@ -22,7 +22,7 @@ module ArchSpec
         source = File.read(path)
         document = Herb.parse(source, prism_program: true).value
         # Herb omits the program payload for a completely empty file.
-        parsed = source.empty? ? Prism.parse('', filepath: path) : Prism.load(source, document.prism_node)
+        parsed = source.empty? ? Prism.parse('', filepath: path) : Herb::PrismNodes.load_result(source, document.prism_node)
         @prism = parsed.value
         collect_comments!(source, document, parsed)
         parsed

@@ -140,7 +140,7 @@ ArchSpec does not check Zeitwerk constant names. Zeitwerk does that itself. Add 
 
 ## Installation
 
-ArchSpec requires Ruby 3.2 or newer.
+ArchSpec requires Ruby 3.3 or newer.
 
 Add ArchSpec to your Gemfile:
 
