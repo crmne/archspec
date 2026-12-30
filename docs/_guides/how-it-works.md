@@ -37,8 +37,9 @@ stale when the files they depend on change.
    (`Analyzer.source_files`)
 2. **Parse syntax.** Ruby and Rake files go through `Prism.parse_file`. For ERB,
    `Herb.parse(source, prism_program: true)` parses the template once. ArchSpec
-   loads the document's serialized Prism program, retaining complete Ruby
-   control flow and shared locals. Ruby syntax errors become `parser.syntax` diagnostics at
+   loads the document's serialized Prism program through `Herb::PrismNodes`, which
+   also works when the installed Prism release differs from the one in Herb, and
+   retains complete Ruby control flow and shared locals. Ruby syntax errors become `parser.syntax` diagnostics at
    the original source locations; HTML structure is not validated.
    `archspec:disable` comments are collected as suppressions both 
    from embedded Ruby comments, extracted by Prism and from 

@@ -990,12 +990,19 @@ module ArchSpec
         absolute || namespace.empty? ? raw : "#{namespace.join('::')}::#{raw}"
       end
 
+      INCOMPLETE_CONSTANT_PATH_ERRORS = %i[
+        DynamicPartsInConstantPathError
+        ErrorRecoveryNodesInConstantPathError
+        MissingNodesInConstantPathError
+      ].filter_map do |name|
+        Prism::ConstantPathNode.const_get(name) if Prism::ConstantPathNode.const_defined?(name)
+      end.freeze
+
       def constant_reference_name(node)
         return unless constant_node?(node)
 
         node.full_name.to_s
-      rescue Prism::ConstantPathNode::DynamicPartsInConstantPathError,
-             Prism::ConstantPathNode::ErrorRecoveryNodesInConstantPathError
+      rescue *INCOMPLETE_CONSTANT_PATH_ERRORS
         nil
       end
 

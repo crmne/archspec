@@ -362,16 +362,15 @@ class ErbSourceTest < ArchSpecTest
     end
   end
 
-  def test_gemspec_keeps_herb_and_prism_on_the_same_serialization
+  def test_gemspec_leaves_herb_and_prism_open_above_the_releases_that_read_any_serialization
     spec = Gem::Specification.load(File.expand_path('../archspec.gemspec', __dir__))
     requirement = ->(name) { spec.dependencies.find { |dependency| dependency.name == name }.requirement }
 
-    refute requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.1'))
-    assert requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.2'))
-    assert requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.3'))
-    refute requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.4'))
-    refute requirement.call('prism').satisfied_by?(Gem::Version.new('2.0.0'))
-    assert requirement.call('prism').satisfied_by?(Gem::Version.new('2.1.0'))
-    refute requirement.call('prism').satisfied_by?(Gem::Version.new('2.2.0'))
+    refute requirement.call('herb').satisfied_by?(Gem::Version.new('0.11.3'))
+    assert requirement.call('herb').satisfied_by?(Gem::Version.new('0.12.0'))
+    assert requirement.call('herb').satisfied_by?(Gem::Version.new('1.0.0'))
+    assert requirement.call('prism').satisfied_by?(Gem::Version.new('1.9.0'))
+    assert requirement.call('prism').satisfied_by?(Gem::Version.new('2.3.0'))
+    assert requirement.call('prism').satisfied_by?(Gem::Version.new('3.0.0'))
   end
 end
